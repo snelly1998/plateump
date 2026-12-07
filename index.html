@@ -210,6 +210,7 @@ const SHOP=[
 let career=fresh(),opts={inn:3,sound:true,mode:'full',diff:'easy'};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s.level==='number'){career=Object.assign(fresh(),s);career.up=Object.assign(fresh().up,s.up||{})}
   const o=JSON.parse(localStorage.getItem(KEY+'-opts'));if(o)opts=Object.assign(opts,o)}catch(e){}
+opts.mode='full'; // action at-bats were retired: short games now start late in a real game
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(career));localStorage.setItem(KEY+'-opts',JSON.stringify(opts))}catch(e){}};
 
 // ================= rosters =================
@@ -237,26 +238,34 @@ const CAM={x:0,y:4.6,z:-6.5,tx:0};let F=1,HY=0,PAN=0;
 function newGame(){
   const L=LEVELS[career.level],ts=TEAMS[career.level].slice().sort(()=>Math.random()-.5);
   G={away:makeTeam(ts[0]),home:makeTeam(ts[1]),inn:1,top:true,outs:0,b:0,s:0,bases:[null,null,null],L,
-     calls:[],abPitches:[],regIn:opts.mode==='action'?9:opts.inn,batter:null,over:false,mode:opts.mode,hard:opts.diff==='hard',argueQ:[],paLeft:8,fans:70,warned:{},ejections:[],ignoredLine:0,argue:null,gtype:career.post.length?career.post[0]:'regular',umpRev:career.up.lobby>=1?1:0,teamCh:career.up.lobby>=2?{}:null,pitches:0,injured:false,bob:0,role:ROT[career.games%4],bcalls:[],replays:{},play:null};
-  if(G.role!=='HP'&&G.mode==='action'){G.mode='full';G.regIn=opts.inn}
+     calls:[],abPitches:[],regIn:9,startInn:{3:7,6:4}[opts.inn]||1,batter:null,over:false,mode:'full',hard:opts.diff==='hard',argueQ:[],paLeft:8,fans:70,warned:{},ejections:[],ignoredLine:0,argue:null,gtype:career.post.length?career.post[0]:'regular',umpRev:career.up.lobby>=1?1:0,teamCh:career.up.lobby>=2?{}:null,pitches:0,injured:false,bob:0,role:ROT[career.games%4],bcalls:[],replays:{},play:null};
   G.fans=clamp(70+repOf(G.home)*.35,15,95);G.away.runs=[0];G.home.runs=[];
-  if(G.mode==='action')setupSituation(true);
+  if(G.startInn>1)simEarly(G.startInn);
   $('log').innerHTML='<li><span class="note">No calls yet.</span></li>';
   nextBatter(true);
 }
-function actionOver(){ // would the next spot be past the natural end of the game? Then the game is over.
-  const nextHalf=G.outs>=3||((G.sitN||0)+1)%2===0;if(!nextHalf||G.inn<G.regIn)return false;
-  if(G.top)return G.home.R>G.away.R;   // home team leads after the top of the last inning: no bottom half
-  return G.home.R!==G.away.R}          // bottom of the last inning (or extras) ends with a winner
-function setupSituation(first){ // action at-bats: late-inning spots that always move forward in time
-  let newHalf=true;
-  if(first){G.inn=ri(6,7);G.top=Math.random()<.5;G.away.R=ri(1,5);G.home.R=clamp(G.away.R+ri(-2,2),0,12);G.away.runs=[];G.home.runs=[];G.sitN=0;G.outs=ri(0,1)}
-  else{G.sitN=(G.sitN||0)+1;
-    if(G.outs>=3||G.sitN%2===0){if(G.top)G.top=false;else{G.inn++;G.top=true}G.outs=ri(0,1)}
-    else{newHalf=false;G.outs=Math.min(2,G.outs+ri(0,1))}}
-  G.bases=[Math.random()<.5,Math.random()<.4,Math.random()<.3].map(x=>x?{name:'runner'}:null);if(G.inn>9)G.bases[1]={name:'runner'};
-  const t=bat();if(newHalf){t.idx=ri(0,8);if(Math.random()<.5)fld().pitcher=makePitcher(false)}
-  if(!first)nextBatter(!newHalf?false:true)}
+function simEarly(start){ // play innings 1..start-1 PA by PA so the score, hits, lineup spot and pitch counts are real
+  const lv=[.94,.97,1,1.02,1.04][career.level]||1;
+  for(let inn=1;inn<start;inn++)for(const top of [true,false]){
+    const off=top?G.away:G.home,def=top?G.home:G.away,P=def.pitcher;let outs=0,b=[0,0,0],r=0;
+    while(outs<3){const B=off.lineup[off.idx];off.idx=(off.idx+1)%9;const pc=Math.max(1,Math.round(3.9+gauss()*1.6));P.pc+=pc;
+      const ob=B.obp*lv*(P.pc>85?1.06:1),u=Math.random();
+      if(u<ob){const walk=Math.random()<(B.obp-B.avg)/B.obp;
+        if(walk){B.today.bb++;if(b[0]){if(b[1]){if(b[2])r++;b[2]=1}b[1]=1}b[0]=1}
+        else{B.today.ab++;B.today.h++;off.H++;const hr=Math.random()<B.hr/150,x=Math.random(),n=hr?4:x<.02?3:x<.23?2:1;if(hr)B.today.hr++;
+          for(let i=2;i>=0;i--)if(b[i]){const extra=((n===1&&i===1&&Math.random()<.6)||(n===2&&i===0&&Math.random()<.4)||(n===1&&i===0&&Math.random()<.28))?1:0;if(i+n+extra>=3)r++;else b[i+n+extra]=1;b[i]=0}
+          if(n===4)r++;else b[n-1]=1}}
+      else if(Math.random()<.025){B.today.ab++;for(let i=2;i>=0;i--)if(b[i]){if(i===2)r++;else b[i+1]=1;b[i]=0}b[0]=1} // reached on an error
+      else{B.today.ab++;if(Math.random()<.22)B.today.k++;
+        if(outs<2&&b[2]&&Math.random()<.3){r++;b[2]=0} // sac fly or productive out
+        else if(outs<2&&b[0]&&Math.random()<.12){outs++;b[0]=0} // double play
+        outs++}
+      // starters tire: go to the pen around 90-100 pitches, relievers after an inning or two
+      }
+    off.runs[inn-1]=r;off.R+=r;
+    if(P.starter?P.pc>=ri(88,102):P.pc>=ri(18,32))def.pitcher=makePitcher(false)}
+  G.inn=start;G.top=true;G.away.runs[start-1]=0;
+  for(const t of [G.away,G.home]){const P=t.pitcher;if(P.starter&&P.pc>=ri(84,96))t.pitcher=makePitcher(false)}}
 const bat=()=>G.top?G.away:G.home,fld=()=>G.top?G.home:G.away;
 function nextBatter(first){
   {const f=career.up.calm?.6:.85;for(const tm of [G.away,G.home]){tm.lineup.forEach(p=>{p.mood*=f;p.heat=Math.max(0,(p.heat||0)-.2)});tm.pitcher.mood*=f;tm.pitcher.heat=Math.max(0,(tm.pitcher.heat||0)-.15);if(tm.mgr){tm.mgr.mood*=f;tm.mgr.heat=Math.max(0,(tm.mgr.heat||0)-.15)}}}
@@ -358,7 +367,7 @@ function saveGame(){if(!G||G.over)return;try{
 function savedGame(){try{const x=JSON.parse(localStorage.getItem(GKEY));return x&&x.games===career.games?x:null}catch(e){return null}}
 const dropSave=()=>{try{localStorage.removeItem(GKEY)}catch(e){}};
 function resumeGame(){const x=savedGame();if(!x)return home();initAudio();
-  G=x.g;G.argueQ=[];G.argue=null;G.play=null;G.bases=G.bases.map(v=>v?{name:'runner'}:null);G.L=LEVELS[career.level];
+  G=x.g;G.mode='full';G.regIn=9;G.argueQ=[];G.argue=null;G.play=null;G.bases=G.bases.map(v=>v?{name:'runner'}:null);G.L=LEVELS[career.level];
   for(const t of [G.away,G.home])for(const pl of t.lineup)Object.defineProperty(pl,'star',{get(){return this.avg>=.290||this.hr>=22},configurable:true});
   nextBatter(true);G.b=x.b;G.s=x.s;
   $('overlay').className='hide';$('bPause').hidden=false;$('log').innerHTML='<li><span class="note">Game resumed.</span></li>';state='between';cur=null;
@@ -983,7 +992,7 @@ function drawIdle3(now){
 function runPlay(play,apply,endsPA,pre){
   if(apply==='dp'){const other=play.parts[play.base===2?1:2];play.otherCall=Math.random()<.94?other.truthOut:!other.truthOut;play.apply2=AP.dp(play.otherCall,play.base)}
   else if(apply==='ifly')play.apply2=AP.ifly(play);else play.apply2=apply;
-  G.afterPlay=()=>{if(G.role!=='HP'){if(G.mode==='action')G.paLeft--;simNext(endsPA)}else endPA('play',700)};
+  G.afterPlay=()=>{if(G.role!=='HP'){simNext(endsPA)}else endPA('play',700)};
   if(pre)board(pre);state='simming';setTimeout(()=>{if(G&&!G.over)startPlay(play)},G.role==='HP'?700:450)}
 function inningOver(){ // returns true if the game is over
   G.outs=0;G.bases=[null,null,null];
@@ -993,18 +1002,16 @@ function inningOver(){ // returns true if the game is over
   flash(`${G.top?'Top':'Bottom'} of the ${ord(G.inn)}`,'#f3f1ea',850);nextBatter(false);renderSB();return false}
 function simNext(nb){
   if(!G||G.over)return;renderSB();
-  if(G.mode!=='action'&&G.inn>=G.regIn&&!G.top&&G.home.R>G.away.R){state='result';setTimeout(()=>endGame(true),900);return}
-  if(G.mode==='action'&&G.paLeft<=0){state='result';setTimeout(()=>endGame(false),900);return}
-  let wait=G.mode==='action'?260:420;
-  if(G.outs>=3){if(G.mode==='action'){setupSituation(false);renderSB();flash(`${G.top?'Top':'Bottom'} ${ord(G.inn)}<small>${G.paLeft} play${G.paLeft>1?'s':''} left at your base</small>`,'#f3f1ea',1200);wait=1300}
-    else{if(inningOver())return;wait=1000}}
+  if(G.inn>=G.regIn&&!G.top&&G.home.R>G.away.R){state='result';setTimeout(()=>endGame(true),900);return}
+  let wait=420;
+  if(G.outs>=3){if(inningOver())return;wait=1000}
   else if(nb)nextBatter(false);
   state='simming';G.timerFn=simPA;clearTimeout(G.timer);G.timer=setTimeout(simPA,wait)}
 function simPA(){
   if(!G||G.over||G.role==='HP')return;
   if(G.argue||nextArgue())return showArgue();
   saveGame();
-  state='simming';const role=G.role,b=G.bases,B=G.batter,boost=G.mode==='action'?2.2:1.4;
+  state='simming';const role=G.role,b=G.bases,B=G.batter,boost=1.4;
   if(b[0]&&!b[1]){
     if(role==='1B'&&Math.random()<.09*boost)return runPlay(mkPick1({}),AP.pick,false,'Pickoff throw!');
     if(role==='2B'&&Math.random()<.14*boost)return runPlay(mkSteal(2,{}),AP.steal(2),false,'Runner going!');}
@@ -1040,7 +1047,14 @@ function initGL(){
     R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.outputEncoding=T.sRGBEncoding;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=1.05;
     const S=new T.Scene();S.fog=new T.Fog(0x0c1c2c,520,1500);
     const cam=new T.PerspectiveCamera(40,1.6,.25,3000);
-    GL={T,R,S,cam,glc,rigs:[],ri:0,balls:[],bi:0,geo:{cyl:new T.CylinderGeometry(1,1,1,14),sph:new T.SphereGeometry(1,28,20),half:new T.SphereGeometry(1,20,10,0,Math.PI*2,0,Math.PI/2),box:new T.BoxGeometry(1,1,1),bat:new T.CylinderGeometry(1,.42,1,12),taper:new T.CylinderGeometry(1,.74,1,16),limb:new T.CylinderGeometry(.82,1,1,12),disc:new T.CircleGeometry(1,24)},UP:new T.Vector3(0,1,0)};
+    GL={T,R,S,cam,glc,rigs:[],ri:0,balls:[],bi:0,geo:{cyl:new T.CylinderGeometry(1,1,1,14),sph:new T.SphereGeometry(1,28,20),half:new T.SphereGeometry(1,20,10,0,Math.PI*2,0,Math.PI/2),box:new T.BoxGeometry(1,1,1),bat:new T.CylinderGeometry(1,.42,1,12),taper:new T.CylinderGeometry(1,.74,1,16),limb:new T.CylinderGeometry(.82,1,1,12),disc:new T.CircleGeometry(1,24)},UP:new T.Vector3(0,1,0),M4:new T.Matrix4(),v1:new T.Vector3(),v2:new T.Vector3(),v3:new T.Vector3()};
+    {const lathe=pts=>new T.LatheGeometry(pts.map(([r,y])=>new T.Vector2(Math.max(r,.001),y-.5)),22);
+     Object.assign(GL.geo,{torsoA:lathe([[0,0],[.74,0],[.77,.1],[.82,.28],[.93,.48],[1,.64],[.99,.78],[.88,.91],[.62,.985],[0,1]]),
+       hipsA:lathe([[0,0],[.78,.02],[.95,.2],[1,.45],[.97,.72],[.92,1],[0,1]]),
+       thighA:lathe([[0,0],[.95,0],[1,.12],[.98,.34],[.88,.6],[.72,.86],[.63,1],[0,1]]),
+       shinA:lathe([[0,0],[.9,0],[.97,.1],[1,.26],[.88,.52],[.64,.82],[.52,1],[0,1]]),
+       uarmA:lathe([[0,0],[.9,0],[1,.3],[.96,.55],[.8,.85],[.72,1],[0,1]]),
+       farmA:lathe([[0,0],[.82,0],[1,.24],[.86,.6],[.62,1],[0,1]])})}
     TMPa=new T.Vector3();TMPb=new T.Vector3();TMPd=new T.Vector3();
     buildField();resizeGL();
   }catch(e){console.warn('3D unavailable, using 2D',e);GL=null;const g=$('gl');if(g)g.remove()}
@@ -1113,32 +1127,42 @@ function buildField(){
 // ---- pooled people and balls, rebuilt from poses every frame ----
 function glBegin(){if(!GL)return;for(const r of GL.rigs){r.g.visible=false;for(const k in r.parts)r.parts[k].visible=false}GL.ri=0;for(const b of GL.balls)b.visible=false;GL.bi=0}
 function glRig(){let r=GL.rigs[GL.ri++];if(!r){r={g:new THREE.Group(),parts:{}};GL.S.add(r.g);GL.rigs.push(r)}r.g.visible=true;return r}
-function glPart(r,name,geo,color){let m=r.parts[name];if(!m){const mat=geo==='disc'?new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.32,depthWrite:false}):new THREE.MeshStandardMaterial({roughness:name==='cap'||name==='flap'?.4:.82,metalness:0});m=new THREE.Mesh(GL.geo[geo],mat);m.castShadow=geo!=='disc';r.g.add(m);r.parts[name]=m}
+function glPart(r,name,geo,color){let m=r.parts[name];if(!m){const mat=geo==='disc'?new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.32,depthWrite:false}):new THREE.MeshStandardMaterial({roughness:name==='helm'||name==='flap'?.22:name==='cap'?.4:.82,metalness:name==='helm'||name==='flap'?.12:0});m=new THREE.Mesh(GL.geo[geo],mat);m.castShadow=geo!=='disc';r.g.add(m);r.parts[name]=m}
   m.visible=true;if(m.col!==color){m.material.color.set(color);m.col=color}return m}
 let TMPa,TMPb,TMPd;
 function seg(m,a,b,rad){TMPa.set(a[0],a[1],-a[2]);TMPb.set(b[0],b[1],-b[2]);TMPd.subVectors(TMPb,TMPa);const L=TMPd.length()||1e-3;
   m.position.addVectors(TMPa,TMPb).multiplyScalar(.5);m.scale.set(rad,L,rad);m.quaternion.setFromUnitVectors(GL.UP,TMPd.divideScalar(L))}
+function seg2(m,a,b,rw,rd,side,fw){const Y=GL.v1,X=GL.v2,Z=GL.v3;TMPa.set(a[0],a[1],-a[2]);TMPb.set(b[0],b[1],-b[2]);Y.subVectors(TMPb,TMPa);const L=Y.length()||1e-3;Y.divideScalar(L);
+  X.set(side[0],side[1],-side[2]);X.addScaledVector(Y,-X.dot(Y));if(X.lengthSq()<1e-6)X.set(1,0,0);X.normalize();Z.crossVectors(X,Y);
+  if(fw&&Z.x*fw[0]+Z.y*fw[1]-Z.z*fw[2]<0){X.negate();Z.negate()}
+  GL.M4.makeBasis(X,Y,Z);m.quaternion.setFromRotationMatrix(GL.M4);m.position.addVectors(TMPa,TMPb).multiplyScalar(.5);m.scale.set(rw,L,rd)}
 function ball3(m,p,r,sy){m.position.set(p[0],p[1],-p[2]);m.scale.set(r,sy?r*sy:r,r);m.quaternion.identity()}
 const yawOf=fw=>Math.atan2(fw[0],-fw[2]);
 const sub3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mix=(a,b,u)=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u)],add3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 // j: hipL hipR kL kR fL fR shL shR eL eR hL hR hd (all [x,y,z] game coords); st: colours and gear
 function glJersey(m,key){if(!key){if(m.material.map){m.material.map=null;m.material.needsUpdate=true}return}
-  GL.jt=GL.jt||{};let t=GL.jt[key];if(!t){const [kind,c1]=key.split('|'),cv=document.createElement('canvas');cv.width=128;cv.height=128;const g=cv.getContext('2d');
-    g.fillStyle='#fff';g.fillRect(0,0,128,128);
-    if(kind==='h'){g.fillStyle=c1;g.globalAlpha=.55;for(let x=0;x<128;x+=8)g.fillRect(x,0,1.2,128)}
-    else{g.globalAlpha=.06;for(let i=0;i<900;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*128,Math.random()*128,1,1)}}
-    g.globalAlpha=1;t=new THREE.CanvasTexture(cv);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(2,1);GL.jt[key]=t}
+  GL.jt=GL.jt||{};let t=GL.jt[key];if(!t){const [kind,c1,num,ab]=key.split('|'),cv=document.createElement('canvas');cv.width=512;cv.height=256;const g=cv.getContext('2d');
+    g.fillStyle='#fff';g.fillRect(0,0,512,256);
+    if(kind==='h'){g.fillStyle=c1;g.globalAlpha=.5;for(let x=0;x<512;x+=11)g.fillRect(x,0,1.6,256)}
+    else{g.globalAlpha=.07;for(let i=0;i<3000;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*512,Math.random()*256,1.5,1.5)}}
+    g.globalAlpha=1;g.fillStyle=c1;g.strokeStyle='#fff';g.lineWidth=5;g.textAlign='center';g.textBaseline='middle';
+    g.font='700 92px Oswald,Impact,sans-serif';g.strokeText(num,256,92);g.fillText(num,256,92);
+    g.font='700 46px Oswald,Impact,sans-serif';for(const x of [0,512]){g.strokeText(ab,x,84);g.fillText(ab,x,84)}
+    g.fillRect(0,250,512,6); // waist piping at the belt
+    const keys=Object.keys(GL.jt);if(keys.length>40){GL.jt[keys[0]].dispose();delete GL.jt[keys[0]]}
+    t=new THREE.CanvasTexture(cv);t.anisotropy=4;GL.jt[key]=t}
   if(m.material.map!==t){m.material.map=t;m.material.needsUpdate=true}}
 function glBody(j,st){const r=glRig(),k=st.k||1,uni=st.uni,pants=st.pants||st.uni,skin=st.skin||'#c68863';
   const P=(n,g,c)=>glPart(r,n,g,c);
   const sock=st.lm?pants:(st.shin||st.sock||pants);
-  seg(P('thL','limb',pants),j.hipL,j.kL,.29*k);seg(P('thR','limb',pants),j.hipR,j.kR,.29*k);
-  seg(P('shinL','limb',sock),j.kL,j.fL,(st.shin?.25:.2)*k);seg(P('shinR','limb',sock),j.kR,j.fR,(st.shin?.25:.2)*k);
+  seg(P('thL','thighA',pants),j.hipL,j.kL,.3*k);seg(P('thR','thighA',pants),j.hipR,j.kR,.3*k);
+  if(st.shin){seg(P('shinL','limb',sock),j.kL,j.fL,.25*k);seg(P('shinR','limb',sock),j.kR,j.fR,.25*k)}
+  else{seg(P('shinLa','shinA',sock),j.kL,j.fL,.215*k);seg(P('shinRa','shinA',sock),j.kR,j.fR,.215*k)}
   if(st.lm){const L=st.lm,fw=st.face||[0,0,1];
     // kneecap sits on the knee so its lower edge is the hollow (zone bottom); a shaded crease marks the hollow itself
     for(const [n,kn,ft] of [['L',j.kL,j.fL],['R',j.kR,j.fR]]){const cy=kn[1]-L.hol+.12*k,cz=[kn[0]+fw[0]*.13*k,cy,kn[2]+fw[2]*.13*k];
-      ball3(P('kn'+n,'sph',pants),cz,.12*k);{const hy=kn[1]-L.hol,sh0=[kn[0],hy,kn[2]],d=sub3(ft,kn),dl=Math.hypot(...d)||1,u=[d[0]/dl*.03,d[1]/dl*.03,d[2]/dl*.03];seg(P('knc'+n,'cyl',L.crease),add3(sh0,[-u[0],-u[1],-u[2]]),add3(sh0,u),.212*k)}
-      if(L.socks){const hm=[kn[0],kn[1]-L.hol-.02,kn[2]];seg(P('cuff'+n,'cyl',pants),hm,add3(hm,[0,.09*k,0]),.235*k);seg(P('sk'+n,'limb',st.sock||pants),hm,ft,.205*k)}}}
+      ball3(P('kn'+n,'sph',pants),cz,.12*k);{const hy=kn[1]-L.hol,sh0=[kn[0],hy,kn[2]],d=sub3(ft,kn),dl=Math.hypot(...d)||1,u=[d[0]/dl*.03,d[1]/dl*.03,d[2]/dl*.03];seg(P('knc'+n,'cyl',L.crease),add3(sh0,[-u[0],-u[1],-u[2]]),add3(sh0,u),.208*k)}
+      if(L.socks){const hm=[kn[0],kn[1]-L.hol-.02,kn[2]];seg(P('cuff'+n,'cyl',pants),hm,add3(hm,[0,.09*k,0]),.235*k);seg(P('sk'+n,'shinA',st.sock||pants),hm,ft,.212*k)}}}
   else{ball3(P('knL','sph',st.shin||pants),j.kL,.23*k);ball3(P('knR','sph',st.shin||pants),j.kR,.23*k)}
   {const c=mix(j.fL,j.fR,.5),m=P('blob','disc',0);m.position.set(c[0],.035,-c[2]);m.rotation.set(-Math.PI/2,0,0);const w=Math.hypot(j.fL[0]-j.fR[0],j.fL[2]-j.fR[2])/2+.9*k;m.scale.set(w,w,1)}
   for(const [n,f,kk] of [['ftL',j.fL,j.kL],['ftR',j.fR,j.kR]]){const m=P(n,'sph','#141414');const fw=st.face||[0,0,1];m.position.set(f[0]+fw[0]*.25,Math.max(.12,f[1]+.1),-(f[2]+fw[2]*.25));m.scale.set(.2*k,.13*k,.36*k);m.rotation.set(0,yawOf(fw),0)}
@@ -1146,19 +1170,23 @@ function glBody(j,st){const r=glRig(),k=st.k||1,uni=st.uni,pants=st.pants||st.un
   seg(P('pelvis','cyl',pants),j.hipL,j.hipR,.3*k);if(!st.lm)ball3(P('hipC','sph',pants),hip,.42*k);
   if(st.lm){const L=st.lm,bt=mix(hip,sh,L.bf),dn=[0,-.24*k,0],shL2=add3(j.shL,dn),shR2=add3(j.shR,dn),sh2=mix(shL2,shR2,.5);
     // pants up to the belt, jersey above it; belt centred on the real belt height; shoulder tops at the shoulder joints
-    seg(P('torsoL','limb',pants),add3(hip,[0,-.12*k,0]),bt,.44*k);
-    seg(P('torso','taper',uni),bt,sh2,.52*k);glJersey(P('torso','taper',uni),st.jt);
-    seg(P('belt','cyl','#141414'),add3(bt,[0,-.06*k,0]),add3(bt,[0,.06*k,0]),.43*k);
-    seg(P('shoulders','cyl',uni),shL2,shR2,.24*k);ball3(P('neck','sph',skin),add3(sh,[0,.12*k,0]),.18*k)}
+    const sideS=sub3(j.shR,j.shL),sideH=sub3(j.hipR,j.hipL),fw=st.face||[0,0,1];
+    seg2(P('torsoL','hipsA',pants),add3(hip,[0,-.2*k,0]),bt,.5*k,.39*k,sideH,fw);
+    const tt=add3(sh2,[0,.1*k,0]);seg2(P('torso','torsoA',uni),bt,tt,.6*k,.39*k,sideS,fw);glJersey(P('torso','torsoA',uni),st.jt);
+    seg2(P('belt','cyl','#141414'),add3(bt,[0,-.055*k,0]),add3(bt,[0,.055*k,0]),.46*k,.32*k,sideH,fw);
+    seg(P('shoulders','cyl',uni),shL2,shR2,.23*k);
+    {const nb=add3(sh,[0,-.1*k,0]),nt=add3(j.hd,[0,-.25*k,0]);seg(P('neck','limb',skin),nb,nt,.17*k)}}
   else{seg(P('torso','taper',st.chest||uni),hip,sh,(st.chest?.6:.5)*k);ball3(P('chest','sph',st.chest||uni),mix(hip,sh,.68),(st.chest?.54:.42)*k,1.2);glJersey(r.parts.torso,null);glJersey(r.parts.chest,null);
   seg(P('belt','cyl','#151515'),add3(hip,[0,.18*k,0]),add3(hip,[0,.3*k,0]),.47*k);
   seg(P('shoulders','cyl',uni),j.shL,j.shR,.24*k)}
-  for(const s of ['L','R']){const shp=j['sh'+s],el=j['e'+s],hn=j['h'+s];ball3(P('dl'+s,'sph',uni),st.lm?add3(shp,[0,-.22*k,0]):shp,.22*k);seg(P('ua'+s,'limb',uni),shp,el,.18*k);seg(P('fa'+s,'limb',st.sleeve||skin),el,hn,.13*k);ball3(P('el'+s,'sph',st.sleeve||skin),el,.14*k);ball3(P('hn'+s,'sph',skin),hn,.12*k)}
+  for(const s of ['L','R']){const shp=j['sh'+s],el=j['e'+s],hn=j['h'+s];ball3(P('dl'+s,'sph',uni),st.lm?add3(shp,[0,-.22*k,0]):shp,.22*k);seg(P('ua'+s,'uarmA',uni),shp,el,.19*k);seg(P('fa'+s,'farmA',st.sleeve||skin),el,hn,.14*k);ball3(P('el'+s,'sph',st.sleeve||skin),el,.13*k);ball3(P('hn'+s,'sph',st.gloves||skin),hn,.13*k,1.1)}
   if(!st.lm)ball3(P('neck','sph',skin),add3(sh,[0,.25*k,0]),.18*k);
   ball3(P('head','sph',skin),j.hd,.36*k,1.12);
-  const capC=st.cap||'#333';ball3(P('cap','half',capC),add3(j.hd,[0,.06*k,0]),.39*k);
-  {const fw=st.hface||st.face||[0,0,1],m=P('brim','box',capC);m.position.set(j.hd[0]+fw[0]*.4*k,j.hd[1]+.08*k,-(j.hd[2]+fw[2]*.4*k));m.scale.set(.5*k,.05*k,.36*k);m.rotation.set(0,yawOf(fw),0)}
-  if(st.helmet){const m=P('flap','sph',capC);const side=st.helmet;m.position.set(j.hd[0]+side[0]*.3*k,j.hd[1]-.08*k,-(j.hd[2]+side[2]*.3*k));m.scale.set(.2*k,.3*k,.2*k)}
+  const capC=st.cap||'#333';
+  if(st.lm){ball3(P('helm','half',capC),add3(j.hd,[0,.02*k,0]),.43*k,1.02);const fw=st.face||[0,0,1],m=P('brim','box',capC);m.position.set(j.hd[0]+fw[0]*.4*k,j.hd[1]+.04*k,-(j.hd[2]+fw[2]*.4*k));m.scale.set(.46*k,.04*k,.22*k);m.rotation.set(0,yawOf(fw),0)}
+  else{ball3(P('cap','half',capC),add3(j.hd,[0,.06*k,0]),.39*k);
+  {const fw=st.hface||st.face||[0,0,1],m=P('brim','box',capC);m.position.set(j.hd[0]+fw[0]*.4*k,j.hd[1]+.08*k,-(j.hd[2]+fw[2]*.4*k));m.scale.set(.5*k,.05*k,.36*k);m.rotation.set(0,yawOf(fw),0)}}
+  if(st.helmet){const m=P('flap','sph',capC);const side=st.helmet;m.position.set(j.hd[0]+side[0]*.33*k,j.hd[1]-.12*k,-(j.hd[2]+side[2]*.33*k));m.scale.set(.2*k,.28*k,.26*k)}
   if(st.mask){const fw=st.hface||st.face||[0,0,1],m=P('mask','box','#151515');m.position.set(j.hd[0]+fw[0]*.32*k,j.hd[1]-.05*k,-(j.hd[2]+fw[2]*.32*k));m.scale.set(.55*k,.62*k,.12*k);m.rotation.set(0,yawOf(fw),0)}
   if(st.glove){const g=st.glove,m=P('glove','sph','#5b3418');m.position.set(g[0],g[1],-g[2]);m.scale.set(.36*k,.42*k,.24*k);m.rotation.set(0,yawOf(st.gface||st.face||[0,0,1]),0)}
   if(st.bat){seg(P('bat','bat','#c89a5c'),st.bat[0],st.bat[1],.11*k)}
@@ -1189,7 +1217,7 @@ function glBatter(now){const B=G.batter,team=bat(),p=batterPose(now),dirA=-B.sgn
   // back side = catcher side
   glBody({hipL:q.hB,hipR:q.hF,kL:q.kB,kR:q.kF,fL:q.fB,fR:q.fF,shL:q.sB,shR:q.sF,eL:q.eB,eR:q.eF,hL:q.hn,hR:q.hn,hd:q.hd},
     {uni:home?'#f1efe8':'#a7acb2',pants:home?'#f7f5ee':'#b9bec4',cap:team.c1,skin:B.skin,k:1,face:[dirA,0,0],helmet:[0,0,1],bat:[hnd,tip],sleeve:team.c1,sock:team.c1,
-     jt:(home?'h|':'r|')+team.c1,lm:{crease:home?'#a9a69c':'#7d8288',bf:(B.belt-3*B.crouch*k)/(B.shoulder-3*B.crouch*k),hol:1.6*B.crouch*k-B.bot,socks:B.num%3===0}})}
+     jt:(home?'h|':'r|')+team.c1+'|'+B.num+'|'+team.abbr,gloves:B.num%2?'#151515':team.c1,lm:{crease:home?'#a9a69c':'#7d8288',bf:(B.belt-3*B.crouch*k)/(B.shoulder-3*B.crouch*k),hol:1.6*B.crouch*k-B.bot,socks:B.num%3===0}})}
 function pitcherJoints(now){const P=fld().pitcher,m=P.throws==='R'?1:-1;
   let t=0;if(cur&&state!=='between')t=(now-(cur.release-1250))/1000;t=clamp(t,0,1.65);
   let i=0;while(i<PK.length-2&&t>PK[i+1].t)i++;const A=PK[i],B=PK[i+1],u=ease(clamp((t-A.t)/(B.t-A.t),0,1));
@@ -1412,12 +1440,6 @@ function endPA(kind,ms){
   later(()=>{
     if(!G)return;
     if(walkoff)return endGame(true);
-    if(G.mode==='action'){G.paLeft--;if(G.paLeft<=0)return endGame(false);
-      if(actionOver())return endGame(false);
-      state='between';cur=null;lower(null);board('');setupSituation(false);renderSB();
-      const on=G.bases.filter(Boolean).length,diff=(G.top?G.away.R-G.home.R:G.home.R-G.away.R);
-      flash(`${G.top?'Top':'Bottom'} ${ord(G.inn)}<small>${on?on+' on':'Bases empty'}, ${G.outs} out · ${bat().abbr} ${diff>0?'up '+diff:diff<0?'down '+(-diff):'tied'} · ${G.paLeft} at-bat${G.paLeft>1?'s':''} left</small>`,'#f3f1ea',1900);
-      setTimeout(()=>{lower(G.batter);nextPitch()},2000);setTimeout(()=>lower(null),5600);return}
     if(G.outs>=3){if(inningOver())return;
       state='between';cur=null;lower(null);board('');setTimeout(()=>{lower(G.batter);nextPitch()},900);setTimeout(()=>lower(null),3600);return}
     state='between';cur=null;nextBatter(false);lower(G.batter);setTimeout(()=>lower(null),3000);renderSB();setTimeout(nextPitch,400);
@@ -1493,16 +1515,16 @@ function home(){
     <details><summary style="cursor:pointer;font:600 17px Oswald,sans-serif;padding:6px 0">Standings and what each team's fans think of you</summary>${standingsHTML()}<p class="note">Teams whose fans like you let a couple of misses slide each game. Teams that hate you start jawing sooner. Opinions move with the calls that swing their games, and with ejections.</p></details>
     <details><summary style="cursor:pointer;font:600 17px Oswald,sans-serif;padding:6px 0">Upgrades and league lobbying</summary><div class="shop">${SHOP.map(it=>{const lv=career.up[it.id],max=it.price.length,done=lv>=max,price=it.price[Math.min(lv,max-1)],locked=it.unlock&&!done&&career.level<it.unlock[lv];
       return`<div><span><b>${esc(it.name)}${it.tn?` · ${done?esc(it.tn[max-1]):esc(it.tn[lv])}`:''}</b>${esc(it.desc)}${locked?` Unlocks at ${LEVELS[it.unlock[lv]].name}.`:''}</span><button data-buy="${it.id}" ${done||locked||career.cash<price?'disabled':''}>${done?'Owned':'$'+price.toLocaleString()}</button></div>`}).join('')}</div></details>
-    <div class="opts"><label>Mode${ROT[career.games%4]!=='HP'?' (base days are always full games)':''} <select id="mode" ${ROT[career.games%4]!=='HP'?'disabled title="Base days are always full games"':''}><option value="full" ${opts.mode==='full'?'selected':''}>Full game</option><option value="action" ${opts.mode==='action'?'selected':''}>Action at-bats (8 high-leverage PAs)</option></select></label><label>Game length <select id="inn">${[3,6,9].map(n=>`<option value="${n}" ${opts.inn===n?'selected':''}>${n} innings</option>`).join('')}</select></label>
+    <div class="opts"><label>Innings you work <select id="inn">${[[3,'Last 3 (you take over in the 7th)'],[6,'Last 6 (you take over in the 4th)'],[9,'All 9']].map(([n,t])=>`<option value="${n}" ${opts.inn===n?'selected':''}>${t}</option>`).join('')}</select></label>
     <label>Difficulty <select id="diff"><option value="easy" ${opts.diff==='easy'?'selected':''}>Easy: see each result</option><option value="hard" ${opts.diff==='hard'?'selected':''}>Hard (realistic): results only at the end</option></select></label>
     <label>Season <select id="slen">${SEASON_LENS.map(n=>`<option value="${n}" ${seasonLen()===n?'selected':''}>${n} games</option>`).join('')}</select></label>
     <label><input type="checkbox" id="snd" ${opts.sound?'checked':''}> Ballpark sound</label></div>
-    <p class="note">Action at-bat games count toward your season too. In a game, tap the field or press Space to skip ahead whenever no call is needed.</p>
+    <p class="note">Shorter games pick up a real game in progress: the earlier innings are played out, so the score, the lineup and the pitch counts are where they'd be. In a game, tap the field or press Space to skip ahead whenever no call is needed.</p>
     ${(()=>{const x=savedGame();return x?`<button class="go" id="resume">Resume your game: ${esc(x.g.away.abbr)} ${x.g.away.R}, ${esc(x.g.home.abbr)} ${x.g.home.R} · ${x.g.top?'Top':'Bot'} ${x.g.inn}</button>`:''})()}
     <button class="${savedGame()?'ghost':'go'}" id="start">${savedGame()?'Start a new game instead (drops the saved one)':'Work the next game'}</button><button class="ghost" id="reset">Start a new career</button>
   </div>`;
   document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const it=SHOP.find(x=>x.id===b.dataset.buy),lv=career.up[it.id],price=it.price[lv];if(price==null||career.cash<price)return;career.cash-=price;career.up[it.id]=lv+1;save();home()});
-  $('start').onclick=startGame;if($('resume'))$('resume').onclick=resumeGame;$('mode').onchange=e=>{opts.mode=e.target.value;save()};$('diff').onchange=e=>{opts.diff=e.target.value;save()};$('inn').onchange=e=>{opts.inn=+e.target.value;save()};$('snd').onchange=e=>{opts.sound=e.target.checked;save()};$('slen').onchange=e=>{career.slen=+e.target.value;if(career.sg>=career.slen&&!career.post.length){career.sg=career.slen-1}save();home()};
+  $('start').onclick=startGame;if($('resume'))$('resume').onclick=resumeGame;$('diff').onchange=e=>{opts.diff=e.target.value;save()};$('inn').onchange=e=>{opts.inn=+e.target.value;save()};$('snd').onchange=e=>{opts.sound=e.target.checked;save()};$('slen').onchange=e=>{career.slen=+e.target.value;if(career.sg>=career.slen&&!career.post.length){career.sg=career.slen-1}save();home()};
   $('reset').onclick=()=>{$('reset').textContent='Tap again to erase your career';$('reset').onclick=()=>{career=fresh();save();home()}};
 }
 function newSeason(){career.season++;career.sg=0;career.sCalls=0;career.sRight=0;career.post=[];if(career.level===4)career.mlbSeasons++}
@@ -1510,7 +1532,7 @@ function gameDate(n){const d=new Date(2027,3,2+Math.floor(n*1.6));return d.toLoc
 function startGame(){
   initAudio();dropSave();
   $('overlay').className='hide';$('bPause').hidden=false;newGame();state='between';
-  flash(`${esc(G.away.city)} ${esc(G.away.name)} at ${esc(G.home.city)} ${esc(G.home.name)}<small>${G.gtype!=='regular'?esc(GTYPE[G.gtype].n)+' · ':''}${gameDate(career.games)} · ${esc(LEAGUES[career.level])}${G.mode==='action'?' · Action at-bats':''} · Attendance ${(G.L.velo===0?ri(28000,46000):ri(1500,9000)).toLocaleString()} · Play ball!</small>`,'#f3f1ea',2200);
+  flash(`${esc(G.away.city)} ${esc(G.away.name)} at ${esc(G.home.city)} ${esc(G.home.name)}<small>${G.startInn>1?`You take over in the ${ord(G.startInn)}: ${esc(G.away.abbr)} ${G.away.R}, ${esc(G.home.abbr)} ${G.home.R} · `:''}${G.gtype!=='regular'?esc(GTYPE[G.gtype].n)+' · ':''}${gameDate(career.games)} · ${esc(LEAGUES[career.level])} · Attendance ${(G.L.velo===0?ri(28000,46000):ri(1500,9000)).toLocaleString()} · Play ball!</small>`,'#f3f1ea',2200);
   renderSB();if(G.role!=='HP'){setTimeout(()=>flash(`${ROLE_N[G.role]} umpire today<small>Your partner has the plate. Watch your bag: call Safe (B) or Out (S) when the play is over.</small>`,'#f3f1ea',2400),2300);setTimeout(simPA,4900);return}
   setTimeout(()=>{lower(G.batter);nextPitch()},2300);setTimeout(()=>lower(null),6500);
 }
@@ -1526,7 +1548,7 @@ function endGame(walkoff){
   const badEj=G.ejections.filter(e=>!e.justified).length;
   const L=G.L;let head,verdict;
   if(career.up.pr&&G.fans<50){G.fans=Math.min(100,G.fans+12);G.prUsed=true}
-  const gt=GTYPE[G.gtype],bp=basePay(),frac=G.injured?clamp(G.pitches/(G.mode==='action'?30:G.regIn*34),.15,1):1;
+  const gt=GTYPE[G.gtype],bp=basePay(),frac=G.injured?clamp(G.pitches/((G.regIn-(G.startInn||1)+1)*34),.15,1):1;
   let pay=bp*(G.role==='HP'?1.25:1)*(crewChief()?1.2:1)*gt.m*frac;const bonus=acc>=95&&!G.injured?pay*.1:0,fine=badEj*Math.round(bp*.5),prFee=G.prUsed?150:0;
   pay=Math.round(pay+bonus-fine-prFee);career.cash+=pay;career.earned+=pay;career.pay=(career.pay||[]).concat(pay).slice(-40);
   career.sCalls+=n;career.sRight+=right;let seasonNote='';
@@ -1552,8 +1574,8 @@ function endGame(walkoff){
   const line=t=>`<tr><td style="text-align:left">${t.abbr}</td>${Array.from({length:G.inn},(_,i)=>`<td>${t.runs[i]??'x'}</td>`).join('')}<td><b>${t.R}</b></td><td>${t.H}</td></tr>`;
   $('overlay').className='';
   $('overlay').innerHTML=`<div class="card"><h2>${head}</h2>
-    <p>${dateStr} · ${G.mode==='action'?'Action at-bats, last score':'Final'+(walkoff?' (walk-off)':'')}: ${esc(G.away.name)} ${G.away.R}, ${esc(G.home.name)} ${G.home.R}</p>
-    ${G.mode==='action'?'':`<div class="scroll"><table style="width:100%;font-size:14px;border-collapse:collapse;text-align:right"><tr style="color:var(--mute)"><td></td>${Array.from({length:G.inn},(_,i)=>`<td>${i+1}</td>`).join('')}<td>R</td><td>H</td></tr>${line(G.away)}${line(G.home)}</table></div>`}
+    <p>${dateStr} · Final${walkoff?' (walk-off)':''}: ${esc(G.away.name)} ${G.away.R}, ${esc(G.home.name)} ${G.home.R}</p>
+    ${`<div class="scroll"><table style="width:100%;font-size:14px;border-collapse:collapse;text-align:right"><tr style="color:var(--mute)"><td></td>${Array.from({length:G.inn},(_,i)=>`<td>${i+1}</td>`).join('')}<td>R</td><td>H</td></tr>${line(G.away)}${line(G.home)}</table></div>`}
     <div class="stats"><div><b>$${pay.toLocaleString()}</b><span>Game pay${G.injured?' (left injured)':''}</span></div><div><b>${esc(gt.n)}</b><span>${ROLE_N[G.role]}${G.role==='HP'?' 1.25x':''}${gt.m>1?' · '+gt.m+'x pay':''}${crewChief()?' · crew chief':''}</span></div><div><b>$${career.cash.toLocaleString()}</b><span>Bank</span></div></div>
     <p>${bonus?`Includes a 10% bonus for 95%+. `:''}${fine?`Fined $${fine} for ejections without cause. `:''}${prFee?`Your PR rep won back 12 fan points ($150). `:''}${G.calls.filter(x=>x.overturned).length?`${G.calls.filter(x=>x.overturned).length} call(s) overturned on review. `:''}${seasonNote}</p>
     <h3 style="margin:14px 0 0">Umpire scorecard</h3>

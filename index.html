@@ -34,6 +34,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;padding:8px
 .lower b{font:700 19px/1.15 Oswald,sans-serif;display:block}.lower span{font-size:13px;color:var(--mute)}
 #flash{position:absolute;left:50%;top:40%;transform:translate(-50%,-50%);font:700 clamp(28px,5.5vw,56px)/1 Oswald,Impact,sans-serif;text-shadow:0 3px 14px #000c;pointer-events:none;opacity:0;transition:opacity .15s;text-align:center;width:90%}
 #flash small{display:block;font:600 clamp(13px,1.7vw,17px)/1.4 Inter,sans-serif;margin-top:6px}
+#flash small.res{display:table;margin:8px auto 0;font-weight:700;background:#0b1712d9;border-radius:8px;padding:3px 10px;text-shadow:none}
 #overlay{position:absolute;inset:0;display:flex;background:#04100bd9;padding:16px;overflow:auto}
 #overlay.hide{display:none}
 .card{margin:auto;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:20px 22px;max-width:560px;width:100%}
@@ -356,7 +357,7 @@ function standingsHTML(){const S=standings();
   if(!S)return'<p class="note">No games played yet this season.</p>';const top=S[0];
   return`<div class="scroll"><table class="stand"><tr><td></td><td>Team</td><td>W</td><td>L</td><td>GB</td><td>Their fans on you</td></tr>${S.map((r,i)=>{const gb=((top.w-r.w)+(r.l-top.l))/2,[tag,col]=repTag(repOf(r.t));
     return`<tr><td>${i+1}</td><td style="text-align:left"><i class="sw" style="background:${r.t.c1}"></i>${esc(r.t.city)} ${esc(r.t.name)}</td><td>${r.w}</td><td>${r.l}</td><td>${gb?gb.toFixed(1).replace('.0',''):'–'}</td><td style="color:${col}">${tag}</td></tr>`}).join('')}</table></div>`}
-function heatCap(who,lvl){lvl=Math.min(lvl,Math.floor(who.heat||0)+1);who.heat=Math.max(who.heat||0,lvl);return lvl} // anger climbs one step at a time
+function heatCap(who,lvl,jump){lvl=Math.min(lvl,Math.floor(who.heat||0)+(jump||1));who.heat=Math.max(who.heat||0,lvl);return lvl} // anger climbs a step at a time, unless the call was egregious
 
 // ================= saving a game in progress =================
 const GKEY=KEY+'-game';
@@ -367,7 +368,8 @@ function saveGame(){if(!G||G.over)return;try{
 function savedGame(){try{const x=JSON.parse(localStorage.getItem(GKEY));return x&&x.games===career.games?x:null}catch(e){return null}}
 const dropSave=()=>{try{localStorage.removeItem(GKEY)}catch(e){}};
 function resumeGame(){const x=savedGame();if(!x)return home();initAudio();
-  G=x.g;G.mode='full';G.regIn=9;G.argueQ=[];G.argue=null;G.play=null;G.bases=G.bases.map(v=>v?{name:'runner'}:null);G.L=LEVELS[career.level];
+  G=x.g;G.mode='full';G.regIn=9;G.hard=opts.diff==='hard'; // the difficulty picked on the home screen applies to a resumed game too
+  G.argueQ=[];G.argue=null;G.play=null;G.bases=G.bases.map(v=>v?{name:'runner'}:null);G.L=LEVELS[career.level];
   for(const t of [G.away,G.home])for(const pl of t.lineup)Object.defineProperty(pl,'star',{get(){return this.avg>=.290||this.hr>=22},configurable:true});
   nextBatter(true);G.b=x.b;G.s=x.s;
   $('overlay').className='hide';$('bPause').hidden=false;$('log').innerHTML='<li><span class="note">Game resumed.</span></li>';state='between';cur=null;
@@ -404,11 +406,15 @@ function maybeArgue(rec){
   const strikeCall=rec.called,bt=bat(),ft=fld();
   const team=strikeCall?bt:ft,who=strikeCall?G.batter:ft.pitcher,kind=strikeCall?'bat':'pit',rep=repOf(team),likes=rep>=15,hates=rep<=-15;
   const close=!rec.right||rec.inches<(hates?2.5:1.5);if(!close)return;
-  if(likes){if(rec.right)return;G.tol=G.tol||{};G.tol[team.abbr]=(G.tol[team.abbr]||0)+1;if(G.tol[team.abbr]<=2)return} // they give you the benefit of the doubt, for a while
-  who.mood+=(rec.right?.3:.8+rec.inches/5)*(career.up.calm?.6:1)*(hates?1.35:likes?.7:1);
-  const pr=(rec.right?.035:.16+rec.inches*.035)*(.4+who.temper)*(strikeCall&&G.s>=2?1.5:1)*(1+who.mood*.12)*(hates?1.8:likes?.6:1);
+  // how bad was it? a pitch on the black is forgivable; one 4+ inches off is a robbery
+  const sev=rec.right?0:clamp(rec.inches/1.6,.25,5),egregious=sev>=2.5;
+  if(likes&&!egregious){if(rec.right)return;G.tol=G.tol||{};G.tol[team.abbr]=(G.tol[team.abbr]||0)+1;if(G.tol[team.abbr]<=2)return} // they give you the benefit of the doubt on close ones, for a while
+  const bigCount=strikeCall?G.s>=2:G.b>=3,lev=Math.min(1,Math.abs(rec.dWP||0)*8);
+  who.mood+=(rec.right?.3:.45+sev*.5)*(career.up.calm?.6:1)*(hates?1.35:likes?.7:1)*(bigCount?1.25:1);
+  const pr=(rec.right?.035*(.4+who.temper):(.08+sev*.13)*(.55+who.temper*.8))*(bigCount?1.4:1)*(1+lev*.5)*(1+who.mood*.1)*(hates?1.6:likes?.65:1);
   if(Math.random()>pr)return;
-  const lvl=heatCap(who,clamp(Math.round(.8+who.mood*.45+who.temper*1.1+(rec.right?0:rec.inches/4)+(hates?.6:0)+gauss()*.4),1,5));
+  const jump=egregious?1+Math.floor(sev-1.5):1; // 4 in off can jump two levels, 6 in off three
+  const lvl=heatCap(who,clamp(Math.round(.6+who.mood*.35+who.temper*.9+sev*.6+lev*.5+(bigCount&&!rec.right?.4:0)+(hates?.6:0)+gauss()*.35),1,5),jump);
   G.argueQ.push({who,team,kind,lvl});
 }
 function nextArgue(){if(!G.argueQ.length)return false;const A=G.argueQ.shift();A.line=one(LINES[A.kind][A.lvl-1]);G.argue=A;return true}
@@ -954,7 +960,7 @@ function baseCall(outCall){
   const hurtsHome=PL.kind==='ifly'?false:(outCall===rec.battingHome);
   let cue='';if(hurtsHome&&Math.random()<(right?.3:.7)){groan();cue='The crowd boos.'}else if(!hurtsHome&&PL.kind!=='ifly'&&Math.random()<.5){cheer();cue='The crowd roars.'}
   if(G.hard)flash(`${word}${cue?`<small>${cue}</small>`:''}`,'#f3f1ea',1500);
-  else flash(`${word}<small style="color:${right?'#7fe0a6':'#ff8a8a'}">${right?'Correct':'Missed it'} · ${PL.kind==='ifly'?(truth?'it was an infield fly':'not an infield fly'):`${truth?'out':'safe'} by ${rec.ms} ms`}</small>${cue?`<small>${cue}</small>`:''}`,'#f3f1ea',1900);
+  else flash(`${word}<small class="res" style="color:${right?'#5fe39a':'#ff7b7b'}">${right?'Correct':'Missed it'} · ${PL.kind==='ifly'?(truth?'it was an infield fly':'not an infield fly'):`${truth?'out':'safe'} by ${rec.ms} ms`}</small>${cue?`<small>${cue}</small>`:''}`,'#f3f1ea',1900);
   // a manager comes out on a close one that went against him
   if(PL.kind!=='ifly'&&(!right||rec.ms<120)){const team=outCall?batTeamFor():fldTeamFor(),m=team.mgr;if(m){m.mood+=(right?.5:1.3)*(career.up.calm?.6:1);
     const rp=repOf(team),lk=rp>=15,ht=rp<=-15;if(!(lk&&right)&&Math.random()<(right?.2:.55)*(ht?1.5:lk?.5:1))G.argueQ.push({who:m,team,kind:'mgr',lvl:heatCap(m,clamp(Math.round(.8+m.mood*.5+m.temper*1.1+(ht?.6:0)+gauss()*.4),1,5))})}}
@@ -1287,10 +1293,13 @@ function frame(real){
   }
   {const v=cx.createRadialGradient(W/2,H*.5,Math.min(W,H)*.45,W/2,H*.5,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.45)');cx.fillStyle=v;cx.fillRect(0,0,W,H)}
   if(G&&G.daze>.04&&G.role==='HP'){const k=G.daze*(.75+.25*Math.sin(now/180)),v=cx.createRadialGradient(W/2,H*.5,Math.min(W,H)*.25,W/2,H*.5,Math.max(W,H)*.7);v.addColorStop(0,'rgba(40,0,0,0)');v.addColorStop(1,`rgba(70,8,8,${(.55*k).toFixed(3)})`);cx.fillStyle=v;cx.fillRect(0,0,W,H)}
-  if(state==='result'&&cur&&cur.revealed){ // after the call only: where it actually crossed
-    const B=G.batter,a=proj(-HALF_W,B.top,.7),c=proj(HALF_W,B.bot,.7);
-    cx.strokeStyle='#ffffffcc';cx.lineWidth=1.5;cx.setLineDash([6,5]);cx.strokeRect(a.x,a.y,c.x-a.x,c.y-a.y);cx.setLineDash([]);
-    const q=proj(cur.cross.x,cur.cross.y,.7);cx.strokeStyle=cur.right?'#7fe0a6':'#ff8a8a';cx.lineWidth=3;cx.beginPath();cx.arc(q.x,q.y,BALL_R*q.s+2,0,6.3);cx.stroke();
+  if(G&&G.rev&&!G.hard&&G.role==='HP'&&clock-G.rev.t<3200&&!(cur&&cur.release>G.rev.t&&clock>cur.release-450)){ // Easy, after the call only: the zone and where it actually crossed
+    const R=G.rev,fade=clamp((3200-(clock-R.t))/400,0,1),a=proj(-HALF_W,R.top,.7),c=proj(HALF_W,R.bot,.7),col=R.right?'#5fe39a':'#ff6b6b';
+    cx.globalAlpha=fade;cx.fillStyle='rgba(255,255,255,.07)';cx.fillRect(a.x,a.y,c.x-a.x,c.y-a.y);
+    cx.strokeStyle='#ffffffe6';cx.lineWidth=2;cx.setLineDash([7,5]);cx.strokeRect(a.x,a.y,c.x-a.x,c.y-a.y);cx.setLineDash([]);
+    const q=proj(R.x,R.y,.7),rr=Math.max(5,BALL_R*q.s+2);cx.fillStyle=col;cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.arc(q.x,q.y,rr,0,6.3);cx.fill();cx.stroke();
+    const txt=`${R.right?'✓':'✗'} ${R.inZone?'Strike':'Ball'} · ${R.inches.toFixed(1)} in ${R.inZone?'inside':'off'}`;cx.font='700 14px Inter,sans-serif';const tw=cx.measureText(txt).width+16,tx=q.x+rr+tw+14<W?q.x+rr+8:q.x-rr-8-tw,ty=clamp(q.y-12,8,H-32);
+    cx.fillStyle='rgba(10,20,16,.82)';cx.fillRect(tx,ty,tw,24);cx.fillStyle=col;cx.textAlign='left';cx.textBaseline='middle';cx.fillText(txt,tx+8,ty+12);cx.globalAlpha=1;cx.textBaseline='alphabetic';
   }
 }
 requestAnimationFrame(frame);
@@ -1367,9 +1376,9 @@ function call(isStrike){
   const extra=crowdReact(rec);
   const head=isStrike?(G.s===2?'Strike three':'Strike'):'Ball';
   if(G.hard)flash(`${head}${extra?`<small>${extra}</small>`:''}`,'#f3f1ea',1500);
-  else flash(`${head}<small style="color:${right?'#7fe0a6':'#ff8a8a'}">${tag} · ${sub}</small>${extra?`<small>${extra}</small>`:''}`,'#f3f1ea',1700);
+  else flash(`${head}<small class="res" style="color:${right?'#5fe39a':'#ff7b7b'}">${tag} · ${sub}</small>${extra?`<small>${extra}</small>`:''}`,'#f3f1ea',1700);
   if(isStrike&&G.s===2)punchout();
-  cur.revealed=!G.hard;state='result';logPitch(cur,rec);
+  cur.revealed=!G.hard;if(!G.hard)G.rev={x:cur.cross.x,y:cur.cross.y,top:B.top,bot:B.bot,right,inZone:cur.inZone,inches,t:clock};state='result';logPitch(cur,rec);
   commit(isStrike,rec,true);
   // review systems the umpire lobbied for
   if(G.umpRev>0){const rb=$('bRev');rb.hidden=false;rb.disabled=false;clearTimeout(rb.t);rb.t=setTimeout(()=>{rb.hidden=true},1500)}
@@ -1393,7 +1402,7 @@ function review(rec,team,who){
   clearTimeout(G.timer);G.reviewing=true;$('bRev').hidden=true;
   if(team)G.teamCh[team.abbr]=(G.teamCh[team.abbr]??2);
   flash(team?`ABS challenge<small>${esc(who)} taps his helmet · ${esc(team.abbr)} challenges</small>`:'Umpire review<small>You ask for a look</small>','#54a0ff',1300);
-  setTimeout(()=>{if(cur)cur.revealed=true;state='result'},700);
+  setTimeout(()=>{if(cur){cur.revealed=true;const B=G.batter;G.rev={x:cur.cross.x,y:cur.cross.y,top:B.top,bot:B.bot,right:cur.right,inZone:cur.inZone,inches:Math.abs(cur.miss)*12,t:clock}}state='result'},700);
   setTimeout(()=>{
     G.reviewing=false;if(!G)return;
     if(rec.right){if(team)G.teamCh[team.abbr]--;flash('Call stands','#f3f1ea',1100);later(G.timerFn,1300);return}
@@ -1428,7 +1437,7 @@ function skipAhead(){ // tap or Space: jump the game clock to the next thing tha
   let t=Infinity;const g=G.timer&&tasks.get(G.timer);if(g)t=g.t;else for(const k of tasks.values())if(k.t>clock&&k.t<t)t=k.t;
   if(t<Infinity&&t>clock){clock=t;runTasks();return true}return false}
 function later(fn,ms){G.timerFn=fn;clearTimeout(G.timer);G.timer=setTimeout(fn,ms*QK)}
-function afterPitch(ms){board(`${cur.mph.toFixed(1)} mph ${cur.type}`);renderSB();renderAB();drawTracker();later(nextPitch,ms)}
+function afterPitch(ms){if(G&&!G.hard&&cur&&cur.revealed)ms+=900;board(`${cur.mph.toFixed(1)} mph ${cur.type}`);renderSB();renderAB();drawTracker();later(nextPitch,ms)}
 function advanceForced(){const b=G.bases;if(b[0]){if(b[1]){if(b[2])score(1);b[2]=b[1]}b[1]=b[0]}b[0]=G.batter}
 function hit(n){const b=G.bases;let runs=0;for(let i=2;i>=0;i--)if(b[i]){const extra=(n===1&&i===1&&Math.random()<.6)?1:0;if(i+n+extra>=3)runs++;else b[i+n+extra]=b[i];b[i]=null}
   if(n===4)runs++;else b[n-1]=G.batter;score(runs)}

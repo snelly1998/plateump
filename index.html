@@ -1192,7 +1192,8 @@ function glJersey(m,key){if(!key){if(m.material.map){m.material.map=null;m.mater
     t=new THREE.CanvasTexture(cv);t.anisotropy=4;GL.jt[key]=t}
   if(m.material.map!==t){m.material.map=t;m.material.needsUpdate=true}}
 function glPants(m,key){if(!key){if(m.material.map){m.material.map=null;m.material.needsUpdate=true}return}
-  GL.pt=GL.pt||{};let t=GL.pt[key];if(!t){const [kind,c1,dirt]=key.split('|'),cv=document.createElement('canvas');cv.width=256;cv.height=256;const g=cv.getContext('2d');
+  const t=glPantsTex(key);if(m.material.map!==t){m.material.map=t;m.material.needsUpdate=true}}
+function glPantsTex(key){GL.pt=GL.pt||{};let t=GL.pt[key];if(!t){const [kind,c1,dirt]=key.split('|'),cv=document.createElement('canvas');cv.width=256;cv.height=256;const g=cv.getContext('2d');
     g.fillStyle='#fff';g.fillRect(0,0,256,256);
     if(kind==='h'){g.fillStyle=c1;g.globalAlpha=.42;for(let x=0;x<256;x+=11)g.fillRect(x,0,1.4,256);g.globalAlpha=1}
     // cloth folds: soft creases that gather toward the knee (top of the canvas = the far end of the part)
@@ -1200,21 +1201,42 @@ function glPants(m,key){if(!key){if(m.material.map){m.material.map=null;m.materi
       g.strokeStyle=gr;g.lineWidth=6+Math.random()*6;g.beginPath();g.moveTo(x,y);g.quadraticCurveTo(x+20,y+30,x+8+Math.random()*20,y+70);g.stroke()}
     const d=+dirt;if(d>0){for(let i=0;i<Math.round(60*d);i++){const u=(Math.random()<.7?(Math.random()-.5)*110:(Math.random()<.5?128:0)+(Math.random()-.5)*60+256)%256,v=Math.random()**.6*256*.9,
       rr=4+Math.random()*16;const gr=g.createRadialGradient(u,256-v,0,u,256-v,rr);gr.addColorStop(0,`rgba(128,84,48,${(.16+.3*d*Math.random()).toFixed(2)})`);gr.addColorStop(1,'rgba(128,84,48,0)');g.fillStyle=gr;g.fillRect(u-rr,256-v-rr,rr*2,rr*2)}}
+    g.fillStyle='#fff';g.fillRect(0,0,256,3); // the knee end stays clean: the lower leg samples this row
     const keys=Object.keys(GL.pt);if(keys.length>40){GL.pt[keys[0]].dispose();delete GL.pt[keys[0]]}
     t=new THREE.CanvasTexture(cv);GL.pt[key]=t}
-  if(m.material.map!==t){m.material.map=t;m.material.needsUpdate=true}}
+  return t}
+function limbGeo(kind){ // bind pose: bone 0 from y=0 to 1, bone 1 from y=1 to 2; radii are unit profiles, the bones' x/z scale gives the real radius
+  const T=THREE,N=18,rows=[],prof=kind==='leg'?
+    (y=>y<=1?[1,1.02,1,.97,.9,.8,.7,.66][Math.min(7,Math.floor(y*7))]*(1-((y*7)%1))+[1.02,1,.97,.9,.8,.7,.66,.66][Math.min(7,Math.floor(y*7))]*((y*7)%1):[.9,.98,1,.93,.8,.66,.55,.5][Math.min(7,Math.floor((y-1)*7))]*(1-(((y-1)*7)%1))+[.98,1,.93,.8,.66,.55,.5,.5][Math.min(7,Math.floor((y-1)*7))]*(((y-1)*7)%1)):
+    (y=>y<=1?[.92,1,1,.97,.9,.8,.75,.72][Math.min(7,Math.floor(y*7))]*(1-((y*7)%1))+[1,1,.97,.9,.8,.75,.72,.72][Math.min(7,Math.floor(y*7))]*((y*7)%1):[.78,.95,1,.92,.8,.7,.62,.62][Math.min(7,Math.floor((y-1)*7))]*(1-(((y-1)*7)%1))+[.95,1,.92,.8,.7,.62,.62,.62][Math.min(7,Math.floor((y-1)*7))]*(((y-1)*7)%1));
+  for(let i=0;i<=40;i++)rows.push(i/20);
+  const pos=[],nor=[],uv=[],si=[],sw=[],col=[],idx=[];
+  const push=(x,y,z,nx,ny,nz,u,v)=>{pos.push(x,y,z);nor.push(nx,ny,nz);uv.push(u,v);const w1=clamp((y-.84)/.32,0,1);si.push(0,1,0,0);sw.push(1-w1,w1,0,0);col.push(y<1.05?1:0,0,0)};
+  for(const y of rows){const rr=prof(Math.min(1.999,y));for(let k=0;k<=N;k++){const a=k/N*Math.PI*2;push(Math.sin(a)*rr,y,Math.cos(a)*rr,Math.sin(a),0,Math.cos(a),k/N,y<=1?y:1)}}
+  for(let i=0;i<rows.length-1;i++)for(let k=0;k<N;k++){const a=i*(N+1)+k,b=a+N+1;idx.push(a,b,a+1,b,b+1,a+1)}
+  for(const [y,ny] of [[0,-1],[2,1]]){const c=pos.length/3;push(0,y,0,0,ny,0,.5,y?1:0);const base=y?(rows.length-1)*(N+1):0;for(let k=0;k<N;k++)ny<0?idx.push(c,base+k+1,base+k):idx.push(c,base+k,base+k+1)}
+  const g=new T.BufferGeometry();g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
+  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));g.userData.part=col;return g}
+function glLimb(r,name,kind,a,b,c,ra,rb,colA,colB,map){ // a->b upper bone, b->c lower bone
+  const T=THREE;let m=r.parts[name];
+  if(!m){const g=limbGeo(kind),part=g.userData.part,cols=new Float32Array(part.length);g.setAttribute('color',new T.BufferAttribute(cols,3));
+    const mat=new T.MeshStandardMaterial({roughness:.82,metalness:0,vertexColors:true,skinning:true});m=new T.SkinnedMesh(g,mat);m.castShadow=true;m.frustumCulled=false;
+    const b0=new T.Bone(),b1=new T.Bone();b1.position.y=1;m.add(b0);m.add(b1);m.updateMatrixWorld(true);m.bind(new T.Skeleton([b0,b1]),new T.Matrix4());b1.position.y=0;m.bones=[b0,b1];r.g.add(m);r.parts[name]=m}
+  m.visible=true;const key=colA+colB;if(m.ck!==key){const A=new T.Color(colA),B=new T.Color(colB),cl=m.geometry.attributes.color,pt=m.geometry.userData.part;for(let i=0;i<cl.count;i++){const C=pt[i*3]?A:B;cl.setXYZ(i,C.r,C.g,C.b)}cl.needsUpdate=true;m.ck=key}
+  if(m.material.map!==(map||null)){m.material.map=map||null;m.material.needsUpdate=true}
+  const set=(bn,p,q,rad)=>{TMPa.set(p[0],p[1],-p[2]);TMPb.set(q[0],q[1],-q[2]);TMPd.subVectors(TMPb,TMPa);const L=TMPd.length()||1e-3;bn.position.copy(TMPa);bn.quaternion.setFromUnitVectors(GL.UP,TMPd.divideScalar(L));bn.scale.set(rad,L,rad)};
+  set(m.bones[0],a,b,ra);set(m.bones[1],b,c,rb);return m}
 function glBody(j,st){const r=glRig(),k=st.k||1,uni=st.uni,pants=st.pants||st.uni,skin=st.skin||'#c68863',lk=st.lk||null,b=lk?lk.bulk:1,bL=b**.8,bS=b**.6;
   const P=(n,g,c)=>glPart(r,n,g,c);
   const sock=st.lm?pants:(st.shin||st.sock||pants);
-  seg(P('thL','thighA',pants),j.hipL,j.kL,.3*k*bL);seg(P('thR','thighA',pants),j.hipR,j.kR,.3*k*bL);glPants(r.parts.thL,st.pk);glPants(r.parts.thR,st.pk);
-  if(st.shin){seg(P('shinL','limb',sock),j.kL,j.fL,.25*k);seg(P('shinR','limb',sock),j.kR,j.fR,.25*k)}
-  else{seg(P('shinLa','shinA',sock),j.kL,j.fL,.215*k*bS);seg(P('shinRa','shinA',sock),j.kR,j.fR,.215*k*bS)}
+  if(st.shin){seg(P('thL','thighA',pants),j.hipL,j.kL,.3*k*bL);seg(P('thR','thighA',pants),j.hipR,j.kR,.3*k*bL);seg(P('shinL','limb',sock),j.kL,j.fL,.25*k);seg(P('shinR','limb',sock),j.kR,j.fR,.25*k)}
+  else{const pm=st.pk?glPantsTex(st.pk):null;glLimb(r,'legL','leg',j.hipL,j.kL,j.fL,.3*k*bL,.215*k*bS,pants,sock,pm);glLimb(r,'legR','leg',j.hipR,j.kR,j.fR,.3*k*bL,.215*k*bS,pants,sock,pm)}
   if(st.lm){const L=st.lm,fw=st.face||[0,0,1];
     // kneecap sits on the knee so its lower edge is the hollow (zone bottom); a shaded crease marks the hollow itself
     for(const [n,kn,ft] of [['L',j.kL,j.fL],['R',j.kR,j.fR]]){const cy=kn[1]-L.hol+.12*k,cz=[kn[0]+fw[0]*.13*k,cy,kn[2]+fw[2]*.13*k];
       ball3(P('kn'+n,'sph',pants),cz,.12*k);{const hy=kn[1]-L.hol,sh0=[kn[0],hy,kn[2]],d=sub3(ft,kn),dl=Math.hypot(...d)||1,u=[d[0]/dl*.03,d[1]/dl*.03,d[2]/dl*.03];seg(P('knc'+n,'cyl',L.crease),add3(sh0,[-u[0],-u[1],-u[2]]),add3(sh0,u),.208*k*bS)}
       if(L.socks){const hm=[kn[0],kn[1]-L.hol-.02,kn[2]];seg(P('cuff'+n,'cyl',pants),hm,add3(hm,[0,.09*k,0]),.235*k*bS);seg(P('sk'+n,'shinA',st.sock||pants),hm,ft,.212*k*bS)}}}
-  else{ball3(P('knL','sph',st.shin||pants),j.kL,.23*k);ball3(P('knR','sph',st.shin||pants),j.kR,.23*k)}
+  else if(st.shin){ball3(P('knL','sph',st.shin),j.kL,.23*k);ball3(P('knR','sph',st.shin),j.kR,.23*k)}
   {const c=mix(j.fL,j.fR,.5),m=P('blob','disc',0);m.position.set(c[0],.035,-c[2]);m.rotation.set(-Math.PI/2,0,0);const w=Math.hypot(j.fL[0]-j.fR[0],j.fL[2]-j.fR[2])/2+.9*k;m.scale.set(w,w,1)}
   for(const [n,f,kk] of [['ftL',j.fL,j.kL],['ftR',j.fR,j.kR]]){const m=P(n,'sph','#141414');const fw=st.face||[0,0,1];m.position.set(f[0]+fw[0]*.25,Math.max(.12,f[1]+.1),-(f[2]+fw[2]*.25));m.scale.set(.2*k,.11*k,.37*k);m.rotation.set(0,yawOf(fw),0);
     if(lk){const u=P('cu'+n,'sph',lk.cleat&&st.cap?st.cap:'#1d1d1d');u.position.set(f[0]+fw[0]*.18,Math.max(.2,f[1]+.19),-(f[2]+fw[2]*.18));u.scale.set(.17*k,.12*k,.27*k);u.rotation.set(0,yawOf(fw),0)}}
@@ -1231,7 +1253,7 @@ function glBody(j,st){const r=glRig(),k=st.k||1,uni=st.uni,pants=st.pants||st.un
   else{seg(P('torso','taper',st.chest||uni),hip,sh,(st.chest?.6:.5)*k);ball3(P('chest','sph',st.chest||uni),mix(hip,sh,.68),(st.chest?.54:.42)*k,1.2);glJersey(r.parts.torso,null);glJersey(r.parts.chest,null);
   seg(P('belt','cyl','#151515'),add3(hip,[0,.18*k,0]),add3(hip,[0,.3*k,0]),.47*k);
   seg(P('shoulders','cyl',uni),j.shL,j.shR,.24*k)}
-  for(const s of ['L','R']){const shp=j['sh'+s],el=j['e'+s],hn=j['h'+s];ball3(P('dl'+s,'sph',uni),st.lm?add3(shp,[0,-.22*k,0]):shp,.22*k);seg(P('ua'+s,'uarmA',uni),shp,el,.19*k*bL);seg(P('fa'+s,'farmA',st.sleeve||skin),el,hn,.14*k*bS);if(lk&&lk.wb)seg(P('wb'+s,'cyl',st.wbC||'#f2f1ec'),mix(el,hn,.74),mix(el,hn,.88),.115*k*bS);ball3(P('el'+s,'sph',st.sleeve||skin),el,.13*k);ball3(P('hn'+s,'sph',st.gloves||skin),hn,.13*k,1.1)}
+  for(const s of ['L','R']){const shp=j['sh'+s],el=j['e'+s],hn=j['h'+s];ball3(P('dl'+s,'sph',uni),st.lm?add3(shp,[0,-.22*k,0]):shp,.22*k);glLimb(r,'arm'+s,'arm',shp,el,hn,.19*k*bL,.14*k*bS,uni,st.sleeve||skin);if(lk&&lk.wb)seg(P('wb'+s,'cyl',st.wbC||'#f2f1ec'),mix(el,hn,.74),mix(el,hn,.88),.115*k*bS);ball3(P('hn'+s,'sph',st.gloves||skin),hn,.13*k,1.1)}
   if(!st.lm)ball3(P('neck','sph',skin),add3(sh,[0,.25*k,0]),.18*k);
   ball3(P('head','sph',skin),j.hd,.36*k,1.12);
   {let hf=st.hface||st.face||[0,0,1];const hl=Math.hypot(hf[0],hf[2])||1;hf=[hf[0]/hl,0,hf[2]/hl];const sd=[hf[2],0,-hf[0]],at=(f,sv,y)=>[j.hd[0]+hf[0]*f*k+sd[0]*sv*k,j.hd[1]+y*k,j.hd[2]+hf[2]*f*k+sd[2]*sv*k];

@@ -234,7 +234,7 @@ function makeTeam(t){const pos=POS.slice().sort(()=>Math.random()-.5);return Obj
 
 // ================= game state =================
 let G=null,state='idle',cur=null,W=0,H=0,dpr=1,audio=null,amb=null;
-const CAM={x:0,y:4.6,z:-6.5,tx:0};let F=1,HY=0,PAN=0;
+const CAM={x:0,y:3.8,z:-4.9,tx:0}; // the slot: an arm's length behind the catcher, head between him and the batter, eyes near the top of the zonelet F=1,HY=0,PAN=0;
 
 function newGame(){
   const L=LEVELS[career.level],ts=TEAMS[career.level].slice().sort(()=>Math.random()-.5);
@@ -275,7 +275,7 @@ function nextBatter(first){
   B.side=B.bats==='S'?(P.throws==='R'?'L':'R'):B.bats;
   B.sgn=B.side==='R'?-1:1;B.x0=B.sgn*2.75;B.z0=.55;
   zoneOf(B);
-  G.batter=B;G.b=0;G.s=0;G.abPitches=[];CAM.tx=B.sgn*.7;CAM.ty=clamp(B.top+1.25,4.2,4.9);
+  G.batter=B;G.b=0;G.s=0;G.abPitches=[];CAM.tx=B.sgn*.95;CAM.ty=clamp(B.top+.35,3.5,4.4);
   renderAB();drawTracker();
 }
 
@@ -462,7 +462,7 @@ function punchout(){const c=$('punch');c.className='punch on';setTimeout(()=>c.c
 // rulebook zone from the batter's body in his stance: top = midpoint of shoulders and belt, bottom = hollow under the kneecap
 function zoneOf(B){const c=B.crouch,k=B.h/6.1;B.belt=3.2*c*k;B.shoulder=4.575*c*k;B.top=+((B.belt+B.shoulder)/2).toFixed(2);B.bot=+(1.6*c*k-.08).toFixed(2)}
 function sideFor(B){const P=fld().pitcher;B.side=B.bats==='S'?(P.throws==='R'?'L':'R'):B.bats;B.sgn=B.side==='R'?-1:1;B.x0=B.sgn*2.75;B.z0=.55;
-  zoneOf(B);CAM.tx=B.sgn*.7;CAM.ty=clamp(B.top+1.25,4.2,4.9)}
+  zoneOf(B);CAM.tx=B.sgn*.95;CAM.ty=clamp(B.top+.35,3.5,4.4)}
 
 // ================= at-bat decisions =================
 function decide(p){
@@ -1344,7 +1344,7 @@ function nextPitch(){
   if(G.daze){G.daze*=[.62,.5,.36][career.up.mask];if(G.daze<.06)G.daze=0;applyDaze()}
   const P=fld().pitcher;
   if(P.pc>=95&&P.starter){const t=fld();t.pitcher=makePitcher(false);flash(`Pitching change<small>#${t.pitcher.num} ${esc(t.pitcher.name)} in from the bullpen</small>`,'#f3f1ea',1800);
-    const B=G.batter;B.side=B.bats==='S'?(t.pitcher.throws==='R'?'L':'R'):B.bats;B.sgn=B.side==='R'?-1:1;B.x0=B.sgn*2.75;CAM.tx=B.sgn*.7;renderAB();
+    const B=G.batter;B.side=B.bats==='S'?(t.pitcher.throws==='R'?'L':'R'):B.bats;B.sgn=B.side==='R'?-1:1;B.x0=B.sgn*2.75;CAM.tx=B.sgn*.95;renderAB();
     state='between';cur=null;setTimeout(nextPitch,1900);return}
   cur=genPitch();cur.act=decide(cur);cur.release=clock+1250+rnd(40,260);
   state='flight';setButtons(false);board('');

@@ -1222,7 +1222,7 @@ function limbGeo(kind){ // bind pose: bone 0 from y=0 to 1, bone 1 from y=1 to 2
   const UV=(u,y)=>kind==='torso'?(y<1?[.42,.995]:[u,Math.min(1,y-1)]):[u,Math.min(1,y)];
   const push=(x,y,z,nx,ny,nz,u)=>{pos.push(x,y,z);nor.push(nx,ny,nz);uv.push(...UV(u,y));const w1=clamp((y-(1-bw))/(2*bw),0,1);si.push(0,1,0,0);sw.push(1-w1,w1,0,0);col.push(y<(kind==='leg'?1.05:1)?1:0,0,0)};
   for(const y of rows){const rr=prof(y);for(let k=0;k<=N;k++){const a=k/N*Math.PI*2;push(Math.sin(a)*rr,y,Math.cos(a)*rr,Math.sin(a),0,Math.cos(a),k/N)}}
-  for(let i=0;i<rows.length-1;i++)for(let k=0;k<N;k++){const a=i*(N+1)+k,b=a+N+1;idx.push(a,b,a+1,b,b+1,a+1)}
+  for(let i=0;i<rows.length-1;i++)for(let k=0;k<N;k++){const a=i*(N+1)+k,b=a+N+1;idx.push(a,a+1,b,b,a+1,b+1)}
   for(const [y,ny] of [[0,-1],[2,1]]){const c=pos.length/3;push(0,y,0,0,ny,0,.5);const base=y?(rows.length-1)*(N+1):0;for(let k=0;k<N;k++)ny<0?idx.push(c,base+k+1,base+k):idx.push(c,base+k,base+k+1)}
   const g=new T.BufferGeometry();g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));g.userData.part=col;return g}

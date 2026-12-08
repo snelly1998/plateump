@@ -895,6 +895,8 @@ function person(o){ // o:{p,face,pose,phase,team,glove,hand,k}
   else if(o.pose==='throw')J={hip:W3(0,2.9,0),sh:W3(0,4.5,.3),hd:W3(0,5.2,.45),kL:W3(-.3,1.6,.9),kR:W3(.35,1.5,-.6),fL:W3(-.3,0,1.6),fR:W3(.4,0,-1),hL:W3(-.6,4,1),hR:W3(.3,5.2+.6*c,-1.3*c)};
   else if(o.pose==='up')J={hip:W3(0,3,0),sh:W3(0,4.6,-.1),hd:W3(0,5.4,-.2),kL:W3(-.35,1.6,.1),kR:W3(.35,1.6,.1),fL:W3(-.45,0,0),fR:W3(.45,0,0),hL:o.glove||W3(-.4,6.6,.3),hR:W3(.4,6.4,.3)};
   else J={hip:W3(0,3,0),sh:W3(0,4.6,.1),hd:W3(0,5.3,.15),kL:W3(-.4,1.6,.2),kR:W3(.4,1.6,.2),fL:W3(-.5,0,0),fR:W3(.5,0,0),hL:o.glove||W3(-.5,3,.6),hR:W3(.5,3,.6)};
+  if(o.pose==='ready'||o.pose==='crouch'){const ph0=o.p.x*.71+o.p.z*.37,br=Math.sin(clock/820+ph0)*.035*k,sw=Math.sin(clock/2300+ph0)*.05*k;
+    for(const key of ['sh','hd','hip'])J[key]=[J[key][0]+r.x*sw,J[key][1]+(key==='hip'?0:br*(key==='hd'?1.15:1)),J[key][2]+r.z*sw];if(!o.glove){J.hL=[J.hL[0],J.hL[1]+br*.6,J.hL[2]];J.hR=[J.hR[0],J.hR[1]+br*.6,J.hR[2]]}}
   if(GL){glPerson(J,o,r);return null}
   const Q={};for(const key in J){if(!J[key])return null;Q[key]=p3(...J[key]);if(!Q[key])return null}
   const s0=Q.hip.s*k,uni=o.uni||'#e6e4dc',L=(a,b,w,col)=>{cx.strokeStyle=col;cx.lineWidth=Math.max(1,w*s0);cx.beginPath();cx.moveTo(a.x,a.y);cx.lineTo(b.x,b.y);cx.stroke()};
@@ -1175,7 +1177,8 @@ const yawOf=fw=>Math.atan2(fw[0],-fw[2]);
 const sub3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mix=(a,b,u)=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u)],add3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 // j: hipL hipR kL kR fL fR shL shR eL eR hL hR hd (all [x,y,z] game coords); st: colours and gear
 function glJersey(m,key){if(!key){if(m.material.map){m.material.map=null;m.material.needsUpdate=true}return}
-  GL.jt=GL.jt||{};let t=GL.jt[key];if(!t){const [kind,c1,num,word,fTop]=key.split('|'),cv=document.createElement('canvas');cv.width=512;cv.height=256;const g=cv.getContext('2d');
+  const t=jerseyTex(key);if(m.material.map!==t){m.material.map=t;m.material.needsUpdate=true}}
+function jerseyTex(key){GL.jt=GL.jt||{};let t=GL.jt[key];if(!t){const [kind,c1,num,word,fTop]=key.split('|'),cv=document.createElement('canvas');cv.width=512;cv.height=256;const g=cv.getContext('2d');
     g.fillStyle='#fff';g.fillRect(0,0,512,256);
     if(kind==='h'){g.fillStyle=c1;g.globalAlpha=.5;for(let x=0;x<512;x+=11)g.fillRect(x,0,1.6,256)}
     else{g.globalAlpha=.07;for(let i=0;i<3000;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*512,Math.random()*256,1.5,1.5)}}
@@ -1190,7 +1193,7 @@ function glJersey(m,key){if(!key){if(m.material.map){m.material.map=null;m.mater
     g.textBaseline='middle';g.font='700 92px Oswald,Impact,sans-serif';g.strokeText(num,256,Math.min(100,yb-30));g.fillText(num,256,Math.min(100,yb-30));
     const keys=Object.keys(GL.jt);if(keys.length>40){GL.jt[keys[0]].dispose();delete GL.jt[keys[0]]}
     t=new THREE.CanvasTexture(cv);t.anisotropy=4;GL.jt[key]=t}
-  if(m.material.map!==t){m.material.map=t;m.material.needsUpdate=true}}
+  return t}
 function glPants(m,key){if(!key){if(m.material.map){m.material.map=null;m.material.needsUpdate=true}return}
   const t=glPantsTex(key);if(m.material.map!==t){m.material.map=t;m.material.needsUpdate=true}}
 function glPantsTex(key){GL.pt=GL.pt||{};let t=GL.pt[key];if(!t){const [kind,c1,dirt]=key.split('|'),cv=document.createElement('canvas');cv.width=256;cv.height=256;const g=cv.getContext('2d');
@@ -1205,19 +1208,22 @@ function glPantsTex(key){GL.pt=GL.pt||{};let t=GL.pt[key];if(!t){const [kind,c1,
     const keys=Object.keys(GL.pt);if(keys.length>40){GL.pt[keys[0]].dispose();delete GL.pt[keys[0]]}
     t=new THREE.CanvasTexture(cv);GL.pt[key]=t}
   return t}
-function limbGeo(kind){ // bind pose: bone 0 from y=0 to 1, bone 1 from y=1 to 2; radii are unit profiles, the bones' x/z scale gives the real radius
-  const T=THREE,N=18,rows=[],prof=kind==='leg'?
-    (y=>y<=1?[1,1.02,1,.97,.9,.8,.7,.66][Math.min(7,Math.floor(y*7))]*(1-((y*7)%1))+[1.02,1,.97,.9,.8,.7,.66,.66][Math.min(7,Math.floor(y*7))]*((y*7)%1):[.9,.98,1,.93,.8,.66,.55,.5][Math.min(7,Math.floor((y-1)*7))]*(1-(((y-1)*7)%1))+[.98,1,.93,.8,.66,.55,.5,.5][Math.min(7,Math.floor((y-1)*7))]*(((y-1)*7)%1)):
-    (y=>y<=1?[.92,1,1,.97,.9,.8,.75,.72][Math.min(7,Math.floor(y*7))]*(1-((y*7)%1))+[1,1,.97,.9,.8,.75,.72,.72][Math.min(7,Math.floor(y*7))]*((y*7)%1):[.78,.95,1,.92,.8,.7,.62,.62][Math.min(7,Math.floor((y-1)*7))]*(1-(((y-1)*7)%1))+[.95,1,.92,.8,.7,.62,.62,.62][Math.min(7,Math.floor((y-1)*7))]*(((y-1)*7)%1));
-  for(let i=0;i<=40;i++)rows.push(i/20);
-  const pos=[],nor=[],uv=[],si=[],sw=[],col=[],idx=[];
-  const push=(x,y,z,nx,ny,nz,u,v)=>{pos.push(x,y,z);nor.push(nx,ny,nz);uv.push(u,v);const w1=clamp((y-.84)/.32,0,1);si.push(0,1,0,0);sw.push(1-w1,w1,0,0);col.push(y<1.05?1:0,0,0)};
-  for(const y of rows){const rr=prof(Math.min(1.999,y));for(let k=0;k<=N;k++){const a=k/N*Math.PI*2;push(Math.sin(a)*rr,y,Math.cos(a)*rr,Math.sin(a),0,Math.cos(a),k/N,y<=1?y:1)}}
+const LIMB_PROF={ // [y, unit radius] control points for bone 0 (y 0..1) and bone 1 (y 1..2)
+  leg:[[0,1],[.15,1.02],[.35,.98],[.6,.88],[.85,.72],[1,.66],[1.12,.92],[1.28,1],[1.52,.88],[1.82,.64],[2,.52]],
+  arm:[[0,.92],[.15,1],[.4,.97],[.7,.84],[1,.74],[1.2,.96],[1.45,.9],[1.75,.72],[2,.62]],
+  torso:[[0,.78],[.2,.95],[.45,1],[.72,.97],[1,.92],[1.1,.77],[1.28,.82],[1.48,.93],[1.64,1],[1.78,.99],[1.91,.88],[1.985,.62],[2,.4]]};
+function limbGeo(kind){ // bind pose: bone 0 from y=0 to 1, bone 1 from y=1 to 2; radii are unit profiles, the bones' x/z scale gives the real size
+  const T=THREE,N=20,pts=LIMB_PROF[kind],prof=y=>{for(let i=1;i<pts.length;i++)if(y<=pts[i][0]){const a=pts[i-1],b=pts[i];return a[1]+(b[1]-a[1])*(y-a[0])/(b[0]-a[0])}return pts[pts.length-1][1]};
+  const rows=[];for(let i=0;i<=48;i++)rows.push(i/24);
+  const pos=[],nor=[],uv=[],si=[],sw=[],col=[],idx=[],bw=kind==='torso'?.1:.16;
+  const UV=(u,y)=>kind==='torso'?(y<1?[.42,.995]:[u,Math.min(1,y-1)]):[u,Math.min(1,y)];
+  const push=(x,y,z,nx,ny,nz,u)=>{pos.push(x,y,z);nor.push(nx,ny,nz);uv.push(...UV(u,y));const w1=clamp((y-(1-bw))/(2*bw),0,1);si.push(0,1,0,0);sw.push(1-w1,w1,0,0);col.push(y<(kind==='leg'?1.05:1)?1:0,0,0)};
+  for(const y of rows){const rr=prof(y);for(let k=0;k<=N;k++){const a=k/N*Math.PI*2;push(Math.sin(a)*rr,y,Math.cos(a)*rr,Math.sin(a),0,Math.cos(a),k/N)}}
   for(let i=0;i<rows.length-1;i++)for(let k=0;k<N;k++){const a=i*(N+1)+k,b=a+N+1;idx.push(a,b,a+1,b,b+1,a+1)}
-  for(const [y,ny] of [[0,-1],[2,1]]){const c=pos.length/3;push(0,y,0,0,ny,0,.5,y?1:0);const base=y?(rows.length-1)*(N+1):0;for(let k=0;k<N;k++)ny<0?idx.push(c,base+k+1,base+k):idx.push(c,base+k,base+k+1)}
+  for(const [y,ny] of [[0,-1],[2,1]]){const c=pos.length/3;push(0,y,0,0,ny,0,.5);const base=y?(rows.length-1)*(N+1):0;for(let k=0;k<N;k++)ny<0?idx.push(c,base+k+1,base+k):idx.push(c,base+k,base+k+1)}
   const g=new T.BufferGeometry();g.setIndex(idx);g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('normal',new T.Float32BufferAttribute(nor,3));
   g.setAttribute('uv',new T.Float32BufferAttribute(uv,2));g.setAttribute('skinIndex',new T.Uint16BufferAttribute(si,4));g.setAttribute('skinWeight',new T.Float32BufferAttribute(sw,4));g.userData.part=col;return g}
-function glLimb(r,name,kind,a,b,c,ra,rb,colA,colB,map){ // a->b upper bone, b->c lower bone
+function glLimb(r,name,kind,a,b,c,ra,rb,colA,colB,map,side,fw,da,db){ // a->b upper bone, b->c lower bone
   const T=THREE;let m=r.parts[name];
   if(!m){const g=limbGeo(kind),part=g.userData.part,cols=new Float32Array(part.length);g.setAttribute('color',new T.BufferAttribute(cols,3));
     const mat=new T.MeshStandardMaterial({roughness:.82,metalness:0,vertexColors:true,skinning:true});m=new T.SkinnedMesh(g,mat);m.castShadow=true;m.frustumCulled=false;
@@ -1225,6 +1231,7 @@ function glLimb(r,name,kind,a,b,c,ra,rb,colA,colB,map){ // a->b upper bone, b->c
   m.visible=true;const key=colA+colB;if(m.ck!==key){const A=new T.Color(colA),B=new T.Color(colB),cl=m.geometry.attributes.color,pt=m.geometry.userData.part;for(let i=0;i<cl.count;i++){const C=pt[i*3]?A:B;cl.setXYZ(i,C.r,C.g,C.b)}cl.needsUpdate=true;m.ck=key}
   if(m.material.map!==(map||null)){m.material.map=map||null;m.material.needsUpdate=true}
   const set=(bn,p,q,rad)=>{TMPa.set(p[0],p[1],-p[2]);TMPb.set(q[0],q[1],-q[2]);TMPd.subVectors(TMPb,TMPa);const L=TMPd.length()||1e-3;bn.position.copy(TMPa);bn.quaternion.setFromUnitVectors(GL.UP,TMPd.divideScalar(L));bn.scale.set(rad,L,rad)};
+  if(side){const o=(bn,p,q,rw,rd)=>{seg2(bn,p,q,rw,rd,side,fw);bn.position.set(p[0],p[1],-p[2])};o(m.bones[0],a,b,ra,da);o(m.bones[1],b,c,rb,db);return m}
   set(m.bones[0],a,b,ra);set(m.bones[1],b,c,rb);return m}
 function glBody(j,st){const r=glRig(),k=st.k||1,uni=st.uni,pants=st.pants||st.uni,skin=st.skin||'#c68863',lk=st.lk||null,b=lk?lk.bulk:1,bL=b**.8,bS=b**.6;
   const P=(n,g,c)=>glPart(r,n,g,c);
@@ -1241,15 +1248,18 @@ function glBody(j,st){const r=glRig(),k=st.k||1,uni=st.uni,pants=st.pants||st.un
   for(const [n,f,kk] of [['ftL',j.fL,j.kL],['ftR',j.fR,j.kR]]){const m=P(n,'sph','#141414');const fw=st.face||[0,0,1];m.position.set(f[0]+fw[0]*.25,Math.max(.12,f[1]+.1),-(f[2]+fw[2]*.25));m.scale.set(.2*k,.11*k,.37*k);m.rotation.set(0,yawOf(fw),0);
     if(lk){const u=P('cu'+n,'sph',lk.cleat&&st.cap?st.cap:'#1d1d1d');u.position.set(f[0]+fw[0]*.18,Math.max(.2,f[1]+.19),-(f[2]+fw[2]*.18));u.scale.set(.17*k,.12*k,.27*k);u.rotation.set(0,yawOf(fw),0)}}
   const hip=mix(j.hipL,j.hipR,.5),sh=mix(j.shL,j.shR,.5);
-  seg(P('pelvis','cyl',pants),j.hipL,j.hipR,.3*k);if(!st.lm)ball3(P('hipC','sph',pants),hip,.42*k);
+  seg(P('pelvis','cyl',pants),j.hipL,j.hipR,.3*k);if(st.chest)ball3(P('hipC','sph',pants),hip,.42*k);
   if(st.lm){const L=st.lm,bt=mix(hip,sh,L.bf),dn=[0,-.24*k,0],shL2=add3(j.shL,dn),shR2=add3(j.shR,dn),sh2=mix(shL2,shR2,.5);
     // pants up to the belt, jersey above it; belt centred on the real belt height; shoulder tops at the shoulder joints
     const sideS=sub3(j.shR,j.shL),sideH=sub3(j.hipR,j.hipL),fw=st.face||[0,0,1];
-    seg2(P('torsoL','hipsA',pants),add3(hip,[0,-.2*k,0]),bt,.5*k*b,.39*k*b**1.2,sideH,fw);glPants(r.parts.torsoL,st.pk);
-    const tt=add3(sh2,[0,.1*k,0]);seg2(P('torso','torsoA',uni),bt,tt,.6*k*b,.39*k*b**1.3,sideS,fw);glJersey(P('torso','torsoA',uni),st.jt);
+    const tt=add3(sh2,[0,.1*k,0]),tm=glLimb(r,'body','torso',add3(hip,[0,-.2*k,0]),bt,tt,.5*k*b,.6*k*b,pants,uni,jerseyTex(st.jt),sideS,fw,.39*k*b**1.2,.39*k*b**1.3);
     seg2(P('belt','cyl','#141414'),add3(bt,[0,-.055*k,0]),add3(bt,[0,.055*k,0]),.46*k*b,.32*k*b**1.25,sideH,fw);
     seg(P('shoulders','cyl',uni),shL2,shR2,.23*k);
     {const nb=add3(sh,[0,-.1*k,0]),nt=add3(j.hd,[0,-.25*k,0]);seg(P('neck','limb',skin),nb,nt,.17*k)}}
+  else if(!st.chest){const fw=st.face||[0,0,1],sideS=sub3(j.shR,j.shL),wst=mix(hip,sh,.17);
+    glLimb(r,'body','torso',add3(hip,[0,-.15*k,0]),wst,add3(sh,[0,.04*k,0]),.52*k*b,.56*k*b,pants,uni,null,sideS,fw,.38*k*b,.37*k*b**1.2);
+    seg2(P('belt','cyl','#151515'),add3(wst,[0,-.05*k,0]),add3(wst,[0,.05*k,0]),.5*k*b,.37*k*b,sideS,fw);
+    seg(P('shoulders','cyl',uni),j.shL,j.shR,.22*k)}
   else{seg(P('torso','taper',st.chest||uni),hip,sh,(st.chest?.6:.5)*k);ball3(P('chest','sph',st.chest||uni),mix(hip,sh,.68),(st.chest?.54:.42)*k,1.2);glJersey(r.parts.torso,null);glJersey(r.parts.chest,null);
   seg(P('belt','cyl','#151515'),add3(hip,[0,.18*k,0]),add3(hip,[0,.3*k,0]),.47*k);
   seg(P('shoulders','cyl',uni),j.shL,j.shR,.24*k)}
@@ -1309,11 +1319,12 @@ function pitcherJoints(now){const P=fld().pitcher,m=P.throws==='R'?1:-1;
   const hG=W(L('hG')),ST=W(sT),SG=W(sG),eT=add3(mix(ST,hT,.5),[-m*.3,-.35,.1]),eG=add3(mix(SG,hG,.5),[m*.25,-.35,0]);
   return{t,m,hw,j:{hipL:W(hT0),hipR:W(hG0),kL:W(L('kB')),kR:W(L('kF')),fL:W(L('fB')),fR:W(L('fF')),shL:ST,shR:SG,eL:eT,eR:eG,hL:hT,hR:hG,hd:W(L('hd'))}}}
 function glPitcher(now){const team=fld(),{t,j,hw,m}=pitcherJoints(now);
+  if(t<.05){const br=Math.sin(now/900)*.04,sw=Math.sin(now/2600)*.05;for(const key of ['shL','shR','hd','eL','eR','hL','hR'])j[key]=[j[key][0]+sw*.5,j[key][1]+br*(key[0]==='h'&&key!=='hd'?.5:1),j[key][2]];j.hipL=[j.hipL[0]+sw,j.hipL[1],j.hipL[2]];j.hipR=[j.hipR[0]+sw,j.hipR[1],j.hipR[2]]}
   const PP=fld().pitcher;if(!PP.skin)PP.skin=one(SKIN);glBody(j,{lk:lookOf(PP,'pit'),skin:PP.skin,pk:(team===G.home?'h|':'r|')+team.c1+'|0',uni:team===G.home?'#f1efe8':'#a7acb2',cap:team.c1,face:[-m*Math.sin(hw),0,-Math.cos(hw)],hface:[0,0,-1],glove:j.hR,gface:[0,0,-1],ball:t<1.25?j.hL:null,sleeve:team.c1,sock:team.c1})}
 function glCatcher(now){const team=fld(),gear=team.c1,uni=team===G.home?'#e6e4dc':'#9aa0a6',s=catcherSet(),z=-2.4,m=mittPos(now),mitt=[m.x,m.y,CATCH_Z];
-  const shL=[s-.46,1.95,z+.12],shR=[s+.46,1.95,z+.12];
+  const cb=Math.sin(now/760)*.025,shL=[s-.46,1.95+cb,z+.12],shR=[s+.46,1.95+cb,z+.12];
   glBody({hipL:[s-.36,.95,z-.45],hipR:[s+.36,.95,z-.45],kL:[s-.8,1.05,z+.45],kR:[s+.8,1.05,z+.45],fL:[s-.72,0,z-.4],fR:[s+.72,0,z-.4],shL,shR,
-    eL:add3(mix(shL,mitt,.45),[-.25,-.25,0]),eR:[s+.75,1.35,z+.35],hL:add3(mitt,[0,-.05,-.28]),hR:[s+.62,.95,z+.5],hd:[s,2.3,z+.28]},
+    eL:add3(mix(shL,mitt,.45),[-.25,-.25,0]),eR:[s+.75,1.35,z+.35],hL:add3(mitt,[0,-.05,-.28]),hR:[s+.62,.95,z+.5],hd:[s,2.3+cb,z+.28]},
     {uni,cap:gear,chest:gear,shin:gear,face:[0,0,1],mask:true,glove:mitt,gface:[0,0,1],k:.92})}
 function glMinis(){const t=fld(),c=t===G.home?'#ecebe4':'#9aa0a6';
   for(const [x,z] of [[52,82],[30,118],[-30,118],[-56,80],[-150,262],[0,310],[150,262]])person({p:V(x,z),face:Math.atan2(-x,-z),pose:'crouch',uni:c,cap:t.c1,mitt:true});

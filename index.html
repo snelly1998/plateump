@@ -826,6 +826,45 @@ function mkIFly(opts){ // a pop up with runners on first and second: is it an in
   if(!catchIt){const dir=vn(L.x||L.z?L:V(0,1));play.segs.push({roll:true,t0:hang,t1:hang+1.3,a:{x:L.x,z:L.z},b:{x:L.x+dir.x*14,z:L.z+dir.z*14},hops:2,hh:1.6})}
   return play}
 
+
+// ---- fair or foul down the lines. The chalk is fair territory: a ball is fair if any part of it is over the line (or the bag, which sits inside the line)
+const FF_EDGE=.15+BALL_R; // chalk is 3.6 in wide and centred on the line; fair while the ball's centre is within half a chalk plus a ball radius outside it
+function ffPt(side,d,s){const r=Math.SQRT1_2;return V(side*r*(d-s),r*(d+s))} // d feet up the line from the plate, s feet into fair territory
+function mkFF(o){const hp=o.role==='HP',side=hp?(o.side||1):o.role==='1B'?1:-1,P=(d,q)=>ffPt(side,d,q),E=FF_EDGE;
+  const crit=-E+gauss()*(hp?.5:.42),fair=crit>=-E,bag=BAG[side>0?1:3],cor=side>0?'1B':'3B',of=side>0?'RF':'LF';
+  const run2=runTrack(ffPt(1,3,-2.6),ffPt(1,88,-2.2),{t0:.3,vmax:rnd(26,29.5),tau:.9}); // the batter-runner stays in the running lane, in foul ground
+  const play={kind:'ff',truthFair:fair,crit,margin:Math.abs(crit+E)*12,side,hp,run2,segs:[],fielders:[],role:o.role,r1scores:Math.random()<.45,infHit:Math.random()<.22};
+  if(hp){ // slow roller up the line: fair or foul where it's touched (or stops) before the bag
+    const dT=rnd(20,46),s0=crit+rnd(-2.2,2.6),v=rnd(24,36),tC=dT/v+.15,touch=P(dT,crit);
+    play.segs.push({roll:true,t0:0,t1:tC,a:P(3.5,s0),b:touch,hops:2,hh:.9});
+    const who=dT<30?'C':Math.random()<.5?'P':cor,from=SPOT[who],dir=vn(vsub(touch,from)),stand=vsub(touch,vmul(dir,1.6)),glove={x:touch.x,y:.25,z:touch.z};
+    play.fielders.push({pos:who,way:[{t:0,p:from},{t:Math.max(.5,tC-.15),p:stand}],tag:{glove,tagPt:glove},catchAt:tC,lead:.14});
+    if(who!=='C')play.fielders.push({pos:'C',way:[{t:0,p:SPOT.C},{t:.9,p:P(9,5)}]}); // the catcher pops out in front of the plate, out of your way
+    Object.assign(play,{title:'Slow roller up the line',tC,tOut:tC,end:tC+1.1,focus:touch});
+    const me=P(-5.5,0);play.cam={s:umpStart('HP'),ideal:me,startT:.15,look:touch};
+    play.frame={c:{x:touch.x,y:.4,z:touch.z},pts:[{x:touch.x,y:.2,z:touch.z},{...P(dT-4,0),y:.1},{...P(dT+4,0),y:.1},{x:stand.x,y:2.5,z:stand.z}]}}
+  else if(Math.random()<.6){ // hard grounder past the bag: judged as it passes the bag
+    const tb=87/rnd(100,124),s0=crit+rnd(-1.2,5.5),kick=(Math.random()<.5?-1:1)*rnd(2,8),dE=rnd(150,175),tE=tb+(dE-90)/rnd(68,82);
+    play.segs.push({roll:true,t0:0,t1:tb,a:P(3,s0),b:P(90,crit),hops:3,hh:2.2},{roll:true,t0:tb,t1:tE,a:P(90,crit),b:P(dE,crit+kick),hops:2,hh:.8});
+    play.fielders.push({pos:cor,way:[{t:0,p:SPOT[cor]},{t:tb-.05,p:P(83,3.2)}]},{pos:of,way:[{t:.3,p:SPOT[of]},{t:tE+.6,p:P(dE+6,crit+kick+4)}]});
+    const atB=ballAt(play.segs,tb),pre=ballAt(play.segs,tb-.12),post=ballAt(play.segs,tb+.14);
+    Object.assign(play,{title:'Ground ball down the line',tC:tb,tOut:tb,end:tb+1.7,focus:P(90,0)});
+    play.cam={s:P(111,-3.4),ideal:P(107,-.3),startT:0};
+    play.frame={c:{x:atB.x,y:.35,z:atB.z},pts:[{x:atB.x,y:.2,z:atB.z},{x:pre.x,y:pre.y,z:pre.z},{x:post.x,y:post.y,z:post.z},{x:bag.x,y:.3,z:bag.z}]}}
+  else{ // line drive that lands beyond the bag: judged where it first lands
+    const dl=rnd(125,215),tl=dl/rnd(112,138),land=P(dl,crit),kick=(Math.random()<.5?-1:1)*rnd(3,10),dE=dl+rnd(45,70),tE=tl+(dE-dl)/rnd(55,70);
+    play.segs.push({fly:true,t0:0,t1:tl,a:{...P(3,crit+rnd(-4,6)),y:3.2},b:{x:land.x,y:.12,z:land.z},apex:rnd(6,16)},{roll:true,t0:tl,t1:tE,a:land,b:P(dE,crit+kick),hops:2,hh:2.4});
+    play.fielders.push({pos:of,way:[{t:.25,p:SPOT[of]},{t:tE+.4,p:P(dE-4,crit+kick+5)}]},{pos:cor,way:[{t:0,p:SPOT[cor]},{t:.5,p:P(92,4)}],up:true});
+    Object.assign(play,{title:'Line drive down the line',tC:tl,tOut:tl,end:tl+1.6,focus:land});
+    play.cam={s:P(110,-3.4),ideal:P(114,-.3),startT:.1,look:land};
+    play.frame={c:{x:land.x,y:.3,z:land.z},pts:[{x:land.x,y:.2,z:land.z},{...P(dl-5,0),y:.1},{...P(dl+5,0),y:.1},{x:land.x,y:2.5,z:land.z}]}}
+  return play}
+function ffAfter(PL){const B=G.batter,fair=!!PL.finalCall;
+  if(!fair){if(G.role==='HP'){B.today.ab--;if(G.s<2)G.s++}return false}
+  if(G.role!=='HP')B.today.ab++;
+  if(!PL.hp||PL.infHit){B.today.h++;bat().H++}
+  return true}
+
 function shiftPlay(PL,dt){ // the defense is a beat slower (or quicker): every defensive time after the crack moves
   const f=1e-6;for(const g of PL.segs){if(g.roll){g.t1+=dt}else if(g.t0>=f){g.t0+=dt;g.t1+=dt}}
   for(const F of PL.fielders){F.way.forEach(w=>{if(w.t>=f)w.t+=dt});for(const k of ['throwAt','catchAt'])if(F[k]!=null&&F[k]>=f)F[k]+=dt}
@@ -855,6 +894,9 @@ const AP={
     if(S.outs<3){if(r3)addR(S,1);if(r2)S.bases[2]=true}return S},
   tagHome:(S0,out)=>{const S=cloneS(S0),b=S.bases;if(b[2])addR(S,1);S.bases=[true,b[0],false];if(out)S.outs++;else addR(S,1);return S},
   f2t:(S0,out)=>{const S=cloneS(S0),b=S.bases;if(b[2])addR(S,1);if(b[1])addR(S,1);S.bases=[true,false,!out];if(out)S.outs++;return S},
+  ff:PL=>(S0,fair)=>{let S;if(!fair){S=cloneS(S0,true);if(S.s<2)S.s++;return S}S=cloneS(S0);const b=S.bases;
+    if(PL.hp){if(PL.infHit){if(b[0]){if(b[1]){if(b[2])addR(S,1);b[2]=true}b[1]=true}b[0]=true}else{S.outs++;if(S.outs<3){if(b[2])addR(S,1);b[2]=b[1];b[1]=b[0];b[0]=false}}return S}
+    if(b[2])addR(S,1);if(b[1])addR(S,1);const r1=b[0];S.bases=[false,true,false];if(r1){if(PL.r1scores)addR(S,1);else S.bases[2]=true}return S},
   ifly:PL=>(S0,call)=>{const S=cloneS(S0);if(call||PL.catchIt){S.outs++;return S}if(PL.truthIF){S.outs=Math.min(3,S.outs+2);S.bases=[true,false,false];return S}S.bases=[true,true,true];return S}};
 
 // ================= base view renderer =================
@@ -922,7 +964,7 @@ function drawPlay(t){
   if(PL.kind==='ifly'){const b=ballAt(PL.segs,t);if(b){lx=b.x;lz=b.z;ly=Math.max(2,b.y)}}
   else if(t<(PL.tC||0)-.7){const b0=ballAt(PL.segs,t);if(b0)PL.lastB=b0;const b=b0||PL.lastB||PL.focus;const k=GL?.35:.55;lx=lerp(PL.focus.x,b.x,k);lz=lerp(PL.focus.z,b.z,k)}
   // as the play arrives the umpire gets set: eyes drop to a hands-on-knees height and the view closes in on the bag, the glove and the runner's lead foot or hand
-  const kset=PL.kind==='ifly'?0:clamp((t-((PL.tC||0)-1.25))/.75,0,1),kt=PL.kind==='ifly'?0:clamp((t-((PL.tC||0)-1.0))/.75,0,1);
+  const kset=PL.kind==='ifly'||PL.hp?0:clamp((t-((PL.tC||0)-1.25))/.75,0,1),kt=PL.kind==='ifly'?0:clamp((t-((PL.tC||0)-1.0))/.75,0,1);
   if(PL.kind!=='ifly'&&!PL.frame){const pts=[{x:PL.focus.x,y:.3,z:PL.focus.z}];
     const near=q=>q&&Math.hypot(q.x-PL.focus.x,q.z-PL.focus.z)<14; // only what happens at your bag
     for(const F of PL.fielders){if(F.stretch&&near(F.stretch.glove))pts.push(F.stretch.glove);if(F.tag&&near(F.tag.tagPt))pts.push(F.tag.tagPt,F.tag.glove)}
@@ -946,7 +988,7 @@ function drawPlay(t){
     if(F.throwAt!==undefined&&t>F.throwAt-.35&&t<F.throwAt+.25){pose='throw';phase=clamp((t-F.throwAt)/.25,-1,1)*Math.PI;const nx=PL.segs.find(g=>Math.abs(g.t0-F.throwAt)<.01);if(nx)face=Math.atan2(nx.b.x-p.x,nx.b.z-p.z)}
     if(F.stretch&&t>(F.catchAt-.7)){pose='stretch';face=Math.atan2(F.stretch.from.x-p.x,F.stretch.from.z-p.z);const u=clamp((t-(F.catchAt-.7))/.6,0,1);glove=[lerp(p.x,F.stretch.glove.x,u),lerp(3.5,F.stretch.glove.y,u),lerp(p.z,F.stretch.glove.z,u)];
       if(F.pulled&&t>F.catchAt-.12){pose='crouch';glove=[F.stretch.glove.x,F.stretch.glove.y-.5,F.stretch.glove.z]}}
-    if(F.tag&&t>F.catchAt-.5){pose='crouch';const g=F.tag.glove,tp=F.tag.tagPt,u=clamp((t-F.catchAt)/Math.max(.05,(PL.tOut-F.catchAt)),0,1);glove=t<F.catchAt?[g.x,g.y,g.z]:[lerp(g.x,tp.x,u),lerp(g.y,tp.y,u),lerp(g.z,tp.z,u)];face=Math.atan2(g.x-p.x,g.z-p.z)}
+    if(F.tag&&t>F.catchAt-(F.lead??.5)){pose='crouch';const g=F.tag.glove,tp=F.tag.tagPt,u=clamp((t-F.catchAt)/Math.max(.05,(PL.tOut-F.catchAt)),0,1);glove=t<F.catchAt?[g.x,g.y,g.z]:[lerp(g.x,tp.x,u),lerp(g.y,tp.y,u),lerp(g.z,tp.z,u)];face=Math.atan2(g.x-p.x,g.z-p.z)}
     if(F.up&&t>.4){pose='up'}
     if(F.catcher&&t<F.throwAt-.4){pose='crouch';face=0}
     const c=p3(p.x,3,p.z);if(c)items.push({z:c.z,draw:()=>person({p,face,pose,phase,glove,uni:homeUni(fl),cap:fl.c1,mitt:true})})}
@@ -974,38 +1016,39 @@ const batTeamFor=()=>G.top?G.away:G.home,fldTeamFor=()=>G.top?G.home:G.away;
 function startPlay(play,apply){
   G.play=play;G.playApply=apply;play.t0=clock;C3.yaw0=undefined;state='play';setButtons(false);lower(null);board('');
   const ifly=play.kind==='ifly';
-  $('bBall').innerHTML=ifly?'No call<kbd>B or ←</kbd>':'Safe<kbd>B or ←</kbd>';$('bStrike').innerHTML=ifly?'Infield fly!<kbd>S or →</kbd>':'Out<kbd>S or →</kbd>';
+  const ffp=play.kind==='ff';
+  $('bBall').innerHTML=ifly?'No call<kbd>B or ←</kbd>':ffp?'Foul<kbd>B or ←</kbd>':'Safe<kbd>B or ←</kbd>';$('bStrike').innerHTML=ifly?'Infield fly!<kbd>S or →</kbd>':ffp?'Fair<kbd>S or →</kbd>':'Out<kbd>S or →</kbd>';
   flash(`${esc(play.title)}<small>${ROLE_N[G.role]} umpire</small>`,'#f3f1ea',900);
   if(ifly){setTimeout(()=>{if(G&&G.play===play&&state==='play'){setButtons(true);state='pcall'}},300);setTimeout(()=>{if(G&&G.play===play&&state==='pcall')baseCall(false)},(play.hang+.25)*1000)}
   else setTimeout(()=>{if(G&&G.play===play){setButtons(true);state='pcall'}},Math.min(play.end-.4,Math.max(play.tOut,play.run&&play.run.contact<1e8?play.run.contact:0))*1000+120);
 }
 function baseCall(outCall){
   const PL=G.play;if(!PL||state!=='pcall')return;setButtons(false);state='presult';
-  const truth=PL.kind==='ifly'?PL.truthIF:PL.truthOut,right=outCall===truth;
+  const FF=PL.kind==='ff',truth=PL.kind==='ifly'?PL.truthIF:FF?PL.truthFair:PL.truthOut,right=outCall===truth;
   const S0=snap(),A=PL.apply2?PL.apply2(S0,outCall):S0,Cr=PL.apply2?PL.apply2(snap(),truth):S0;
   const rec={base:true,kind:PL.kind,title:PL.title,called:outCall,truth,right,delta:PL.delta||0,inn:`${G.top?'Top':'Bot'} ${G.inn}`,battingHome:!G.top,
-    dWP:wpHome(A)-wpHome(Cr),dRE:((A.runs||0)+reNow(A))-((Cr.runs||0)+reNow(Cr)),ms:Math.round(Math.abs(PL.delta||0)*1000)};
+    dWP:wpHome(A)-wpHome(Cr),dRE:((A.runs||0)+reNow(A))-((Cr.runs||0)+reNow(Cr)),ms:Math.round(Math.abs(PL.delta||0)*1000),inches:FF?PL.margin:0};
   if(!right){const f0=G.fans;G.fans=clamp(G.fans+rec.dWP*160,0,100);rec.fanD=G.fans-f0}
   G.bcalls.push(rec);
   {const log=$('log');if(log.querySelector('.note')&&log.children.length===1)log.innerHTML='';const li=document.createElement('li');
-   const said=PL.kind==='ifly'?(outCall?'Infield fly':'No call'):(outCall?'Out':'Safe');
-   li.innerHTML=`<span>${esc(PL.title)} · ${said}</span>${G.hard?'<span class="note">called</span>':`<span class="${right?'ok':'no'}">${right?'✓':'✗ '+(PL.kind==='ifly'?(truth?'was an infield fly':'not an infield fly'):(truth?'was out':'was safe'))}</span>`}`;log.prepend(li)}
-  const word=PL.kind==='ifly'?(outCall?'Infield fly, batter is out!':'No call'):(outCall?'He\'s out!':'Safe!');
-  if(PL.kind!=='ifly')voice(outCall?'Out!':'Safe!');
-  const hurtsHome=PL.kind==='ifly'?false:(outCall===rec.battingHome);
+   const said=PL.kind==='ifly'?(outCall?'Infield fly':'No call'):FF?(outCall?'Fair':'Foul'):(outCall?'Out':'Safe');
+   li.innerHTML=`<span>${esc(PL.title)} · ${said}</span>${G.hard?'<span class="note">called</span>':`<span class="${right?'ok':'no'}">${right?'✓':'✗ '+(PL.kind==='ifly'?(truth?'was an infield fly':'not an infield fly'):FF?(truth?'was fair':'was foul'):(truth?'was out':'was safe'))}</span>`}`;log.prepend(li)}
+  const word=PL.kind==='ifly'?(outCall?'Infield fly, batter is out!':'No call'):FF?(outCall?'Fair ball':'Foul ball!'):(outCall?'He\'s out!':'Safe!');
+  if(FF){if(!outCall)voice('Foul ball!')}else if(PL.kind!=='ifly')voice(outCall?'Out!':'Safe!');
+  const hurtsHome=PL.kind==='ifly'?false:FF?(outCall!==rec.battingHome):(outCall===rec.battingHome);
   let cue='';if(hurtsHome&&Math.random()<(right?.3:.7)){groan();cue='The crowd boos.'}else if(!hurtsHome&&PL.kind!=='ifly'&&Math.random()<.5){cheer();cue='The crowd roars.'}
   if(G.hard)flash(`${word}${cue?`<small>${cue}</small>`:''}`,'#f3f1ea',1500);
-  else flash(`${word}<small class="res" style="color:${right?'#5fe39a':'#ff7b7b'}">${right?'Correct':'Missed it'} · ${PL.kind==='ifly'?(truth?'it was an infield fly':'not an infield fly'):`${truth?'out':'safe'} by ${rec.ms} ms`}</small>${cue?`<small>${cue}</small>`:''}`,'#f3f1ea',1900);
+  else flash(`${word}<small class="res" style="color:${right?'#5fe39a':'#ff7b7b'}">${right?'Correct':'Missed it'} · ${PL.kind==='ifly'?(truth?'it was an infield fly':'not an infield fly'):FF?`${truth?'fair':'foul'} by ${rec.inches.toFixed(1)} in`:`${truth?'out':'safe'} by ${rec.ms} ms`}</small>${cue?`<small>${cue}</small>`:''}`,'#f3f1ea',1900);
   // a manager comes out on a close one that went against him
-  if(PL.kind!=='ifly'&&(!right||rec.ms<120)){const team=outCall?batTeamFor():fldTeamFor(),m=team.mgr;if(m){m.mood+=(right?.5:1.3)*(career.up.calm?.6:1);
+  if(PL.kind!=='ifly'&&(!right||(FF?rec.inches<3:rec.ms<120))){const team=(FF?!outCall:outCall)?batTeamFor():fldTeamFor(),m=team.mgr;if(m){m.mood+=(right?.5:1.3)*(career.up.calm?.6:1);
     const rp=repOf(team),lk=rp>=15,ht=rp<=-15;if(!(lk&&right)&&Math.random()<(right?.2:.55)*(ht?1.5:lk?.5:1))G.argueQ.push({who:m,team,kind:'mgr',lvl:heatCap(m,clamp(Math.round(.8+m.mood*.5+m.temper*1.1+(ht?.6:0)+gauss()*.4),1,5))})}}
   const kt=PL.kind==='ifly'?PL.hang:(PL.run&&PL.run.contact<1e8&&Math.abs(PL.run.contact-PL.tOut)<1?(PL.run.contact+PL.tOut)/2:PL.tOut);
-  const finish0=final=>{PL.apply2&&applyState(PL.apply2(snap(),final));renderSB();
+  const finish0=final=>{PL.finalCall=final;PL.apply2&&applyState(PL.apply2(snap(),final));renderSB();
     if(!G.hard){G.replay={from:Math.max(0,kt-1.1),to:kt+.45,t0:clock};state='replay';setTimeout(()=>{state='presult';G.replay=null;endPlay()},2600)}
     else setTimeout(endPlay,1100)};
   const finish=final=>{const wait=PL.kind==='ifly'?Math.max(0,PL.t0+(PL.hang+.9)*1000-clock):0;wait?setTimeout(()=>finish0(final),wait):finish0(final)};
   // replay review on base plays, if you lobbied for it
-  const team=outCall?batTeamFor():fldTeamFor();
+  const team=(FF?!outCall:outCall)?batTeamFor():fldTeamFor();
   if(career.up.lobby>=3&&PL.kind!=='ifly'&&(G.replays[team.abbr]??1)>0&&Math.random()<(right?.08:.7)){
     setTimeout(()=>{flash(`Replay review<small>${esc(team.mgr?team.mgr.name:team.name)} challenges</small>`,'#54a0ff',1500)},1300);
     setTimeout(()=>{if(!G)return;if(!right){rec.overturned=true;G.fans=clamp(G.fans-(rec.fanD||0),0,100);rec.dWP=0;rec.dRE=0;flash('Call overturned','#54a0ff',1300);finish(truth)}else{G.replays[team.abbr]=0;flash('Call stands','#f3f1ea',1100);finish(outCall)}},3400);
@@ -1032,8 +1075,8 @@ function drawIdle3(now){
 }
 function runPlay(play,apply,endsPA,pre){
   if(apply==='dp'){const other=play.parts[play.base===2?1:2];play.otherCall=Math.random()<.94?other.truthOut:!other.truthOut;play.apply2=AP.dp(play.otherCall,play.base)}
-  else if(apply==='ifly')play.apply2=AP.ifly(play);else play.apply2=apply;
-  G.afterPlay=()=>{if(G.role!=='HP'){simNext(endsPA)}else endPA('play',700)};
+  else if(apply==='ifly')play.apply2=AP.ifly(play);else if(apply==='ff')play.apply2=AP.ff(play);else play.apply2=apply;
+  G.afterPlay=()=>{const e=typeof endsPA==='function'?endsPA():endsPA;if(G.role!=='HP'){simNext(e)}else if(e)endPA('play',700);else if(cur)afterPitch(500);else{state='between';later(nextPitch,500)}};
   if(pre)board(pre);state='simming';setTimeout(()=>{if(G&&!G.over)startPlay(play)},G.role==='HP'?700:450)}
 function inningOver(){ // returns true if the game is over
   G.outs=0;G.bases=[null,null,null];
@@ -1058,6 +1101,7 @@ function simPA(){
     if(role==='2B'&&Math.random()<.14*boost)return runPlay(mkSteal(2,{}),AP.steal(2),false,'Runner going!');}
   if(b[1]&&!b[2]&&role==='3B'&&Math.random()<.12*boost)return runPlay(mkSteal(3,{}),AP.steal(3),false,'Runner going for third!');
   const r=Math.random(),who=`${B.name}: `;G.pitches+=ri(3,6);let msg;
+  if((role==='1B'||role==='3B')&&Math.random()<.055){const pl=mkFF({role});return runPlay(pl,'ff',()=>ffAfter(pl),who+(pl.segs[0].fly?'line drive':'smash')+' down the '+(role==='1B'?'first':'third')+'-base line')}
   if(r<.22){B.today.ab++;B.today.k++;G.outs++;msg='strikes out'}
   else if(r<.31){B.today.bb++;advanceForced();msg='walks'}
   else if(r<.32){advanceForced();msg='hit by a pitch'}
@@ -1138,7 +1182,7 @@ function buildField(){
   const mound=new T.Mesh(new T.CylinderGeometry(2.6,9,.8,40),cm);mound.position.copy(GV(0,.4,60.5));mound.receiveShadow=true;S.add(mound);
   const rub=new T.Mesh(GL.geo.box,white);rub.scale.set(2,.12,.5);rub.position.copy(GV(0,.84,60.5));S.add(rub);
   flatShape([[-.708,1.416],[.708,1.416],[.708,.708],[0,0],[-.708,.708]].reverse(),.06,white);
-  for(const k of [1,2,3]){const b=BAG[k],m=new T.Mesh(GL.geo.box,white);m.scale.set(1.25,.28,1.25);m.rotation.y=Math.PI/4;m.position.copy(GV(b.x,.14,b.z));m.castShadow=m.receiveShadow=true;S.add(m)}
+  for(const k of [1,2,3]){const b=BAG[k],m=new T.Mesh(GL.geo.box,white);m.scale.set(1.25,.28,1.25);m.rotation.y=Math.PI/4;const ins=k===2?0:.475*Math.SQRT1_2;m.position.copy(GV(b.x-(k===1?ins:-ins),.14,b.z+ins));m.castShadow=m.receiveShadow=true;S.add(m)}
   const chalk=lam(0xf3f1ea);
   for(const s of [-1,1]){strip([s*.9,.9],[s*300,300],.3,.07,chalk);
     for(const [a,b] of [[[1.2,4],[4.2,4]],[[4.2,4],[4.2,-2]],[[4.2,-2],[1.2,-2]],[[1.2,-2],[1.2,4]]])strip([s*a[0],a[1]],[s*b[0],b[1]],.25,.065,chalk)}
@@ -1477,6 +1521,7 @@ function resolveAuto(){
     if(a.res==='hit'){B.today.h++;bat().H++;const n=['','Single','Double','Triple','Home run'][a.bases];if(a.bases===4)B.today.hr++;
       flash(`${n}!<small>${a.bases===4?'Gone, over the wall in '+(fl==='left'||fl==='third'||fl==='short'?'left':fl==='center'||fl==='second'?'center':'right'):a.type==='GB'?'Ground ball past the '+fl+(fl==='short'?'stop':' baseman').replace(/(first|second|third) baseman/,'$1 baseman'):'Line drive to '+fl}</small>`,'#7fe0a6',1400);cheer();hit(a.bases);return endPA('hit',1500)}
     if(a.type==='GB'&&G.bases[0]&&G.outs<2&&Math.random()<.45){flash('Double play','#f3f1ea',1300);G.bases[0]=null;G.outs++;return endPA('out',1400)}
+    if(a.type==='GB'&&Math.random()<.07){const pl=mkFF({role:'HP',side:fl==='third'||fl==='short'?-1:1});flash('Slow roller up the line','#f3f1ea',900);return runPlay(pl,'ff',()=>ffAfter(pl))}
     if(a.type==='FB'&&G.bases[0]&&G.bases[1]&&!G.bases[2]&&G.outs<2&&Math.random()<.5){flash('Pop up!<small>Runners on first and second</small>','#f3f1ea',900);return runPlay(mkIFly({role:'HP'}),'ifly',true)}
     if(a.type==='FB'&&G.bases[2]&&G.outs<2&&Math.random()<.6){flash('Sacrifice fly','#f3f1ea',1300);G.bases[2]=null;score(1);B.today.ab--;return endPA('out',1400)}
     flash(a.type==='GB'?`Grounds out to ${fl}`:a.type==='LD'?`Lines out to ${fl}`:`Flies out to ${fl}`,'#f3f1ea',1200);return endPA('out',1300)}
@@ -1754,7 +1799,7 @@ function endGame(walkoff){
     ${SOLO?'':`<p>${[G.away,G.home].map(t=>{const [r0,r1]=repD[t.abbr],[tag,col]=repTag(r1);return`${esc(t.name)} fans: <b style="color:${col}">${tag}</b> (${r1-r0>=0?'+':''}${r1-r0})`}).join(' · ')}</p>`}
     <canvas class="sc" id="scc"></canvas>
     <p>${verdict}</p>
-    ${worst.length?`<ol class="miss">${worst.map(x=>x.base?`<li>${x.inn}, ${esc(x.title)}: called ${x.kind==='ifly'?(x.called?'infield fly':'no infield fly'):(x.called?'out':'safe')}, ${x.kind==='ifly'?'it was '+(x.truth?'':'not ')+'an infield fly':'really '+(x.truth?'out':'safe')+' by '+x.ms+' ms'}, ${(x.dWP>=0?'+':'')+(x.dWP*100).toFixed(1)}% ${G.home.abbr} win prob</li>`:`<li>${x.inn}, ${x.count}, ${esc(x.batter)}: ${x.mph.toFixed(0)} mph ${esc(x.type)} called ${x.called?'strike':'ball'}, ${x.inches.toFixed(1)} in ${x.inZone?'inside':'outside'} the zone, ${(x.dWP>=0?'+':'')+(x.dWP*100).toFixed(1)}% ${G.home.abbr} win prob</li>`).join('')}</ol>`:'<p>Not a single missed call.</p>'}
+    ${worst.length?`<ol class="miss">${worst.map(x=>x.base?`<li>${x.inn}, ${esc(x.title)}: called ${x.kind==='ifly'?(x.called?'infield fly':'no infield fly'):x.kind==='ff'?(x.called?'fair':'foul'):(x.called?'out':'safe')}, ${x.kind==='ifly'?'it was '+(x.truth?'':'not ')+'an infield fly':x.kind==='ff'?'really '+(x.truth?'fair':'foul')+' by '+x.inches.toFixed(1)+' in':'really '+(x.truth?'out':'safe')+' by '+x.ms+' ms'}, ${(x.dWP>=0?'+':'')+(x.dWP*100).toFixed(1)}% ${G.home.abbr} win prob</li>`:`<li>${x.inn}, ${x.count}, ${esc(x.batter)}: ${x.mph.toFixed(0)} mph ${esc(x.type)} called ${x.called?'strike':'ball'}, ${x.inches.toFixed(1)} in ${x.inZone?'inside':'outside'} the zone, ${(x.dWP>=0?'+':'')+(x.dWP*100).toFixed(1)}% ${G.home.abbr} win prob</li>`).join('')}</ol>`:'<p>Not a single missed call.</p>'}
     ${SOLO?'':ladder()}
     <button class="go" id="cont">${SOLO?'Back to the menu':'Back to the clubhouse'}</button></div>`;
   $('cont').onclick=home;

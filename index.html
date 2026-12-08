@@ -408,13 +408,13 @@ function maybeArgue(rec){
   const close=!rec.right||rec.inches<(hates?2.5:1.5);if(!close)return;
   // how bad was it? a pitch on the black is forgivable; one 4+ inches off is a robbery
   const sev=rec.right?0:clamp(rec.inches/1.6,.25,5),egregious=sev>=2.5;
-  if(likes&&!egregious){if(rec.right)return;G.tol=G.tol||{};G.tol[team.abbr]=(G.tol[team.abbr]||0)+1;if(G.tol[team.abbr]<=2)return} // they give you the benefit of the doubt on close ones, for a while
-  const bigCount=strikeCall?G.s>=2:G.b>=3,lev=Math.min(1,Math.abs(rec.dWP||0)*8);
-  who.mood+=(rec.right?.3:.45+sev*.5)*(career.up.calm?.6:1)*(hates?1.35:likes?.7:1)*(bigCount?1.25:1);
-  const pr=(rec.right?.035*(.4+who.temper):(.08+sev*.13)*(.55+who.temper*.8))*(bigCount?1.4:1)*(1+lev*.5)*(1+who.mood*.1)*(hates?1.6:likes?.65:1);
+  if(likes&&!egregious&&wpa<.08){if(rec.right)return;G.tol=G.tol||{};G.tol[team.abbr]=(G.tol[team.abbr]||0)+1;if(G.tol[team.abbr]<=2)return} // they give you the benefit of the doubt on close ones, for a while
+  const bigCount=strikeCall?G.s>=2:G.b>=3,wpa=rec.right?0:Math.abs(rec.dWP||0),lev=Math.min(2,wpa*12); // a miss that swings the game (ball four with the bases loaded late) burns far hotter
+  who.mood+=(rec.right?.3:.45+sev*.5+lev*.6)*(career.up.calm?.6:1)*(hates?1.35:likes?.7:1)*(bigCount?1.25:1);
+  const pr=(rec.right?.035*(.4+who.temper):(.08+sev*.13)*(.55+who.temper*.8))*(bigCount?1.4:1)*(1+lev*.8)*(1+who.mood*.1)*(hates?1.6:likes?.65:1);
   if(Math.random()>pr)return;
-  const jump=egregious?1+Math.floor(sev-1.5):1; // 4 in off can jump two levels, 6 in off three
-  const lvl=heatCap(who,clamp(Math.round(.6+who.mood*.35+who.temper*.9+sev*.6+lev*.5+(bigCount&&!rec.right?.4:0)+(hates?.6:0)+gauss()*.35),1,5),jump);
+  const jump=(egregious?1+Math.floor(sev-1.5):1)+(wpa>=.08?1:0); // 4 in off can jump two levels, 6 in off three
+  const lvl=heatCap(who,clamp(Math.round(.6+who.mood*.35+who.temper*.9+sev*.6+lev*.7+(bigCount&&!rec.right?.4:0)+(hates?.6:0)+gauss()*.35),1,5),jump);
   G.argueQ.push({who,team,kind,lvl});
 }
 function nextArgue(){if(!G.argueQ.length)return false;const A=G.argueQ.shift();A.line=one(LINES[A.kind][A.lvl-1]);G.argue=A;return true}
@@ -898,8 +898,20 @@ function drawPlay(t){
   const me=camAt(PL.cam,t),look=PL.cam.look||PL.focus;let lx=look.x,lz=look.z,ly=1.4;
   if(PL.kind==='ifly'){const b=ballAt(PL.segs,t);if(b){lx=b.x;lz=b.z;ly=Math.max(2,b.y)}}
   else if(t<(PL.tC||0)-.7){const b0=ballAt(PL.segs,t);if(b0)PL.lastB=b0;const b=b0||PL.lastB||PL.focus;const k=GL?.35:.55;lx=lerp(PL.focus.x,b.x,k);lz=lerp(PL.focus.z,b.z,k)}
-  {const kt=PL.kind==='ifly'?0:clamp((t-((PL.tC||0)-.9))/.6,0,1);C3.zoom=1+(PL.kind==='ifly'?.15:.55)*ease(kt)}
-  C3.x=me.x;C3.z=me.z;C3.y=4.4+(career.up.camp?.01:.04)*Math.sin(t*9);const ty=Math.atan2(lx-me.x,lz-me.z),dist=Math.hypot(lx-me.x,lz-me.z);
+  // as the play arrives the umpire gets set: eyes drop to a hands-on-knees height and the view closes in on the bag, the glove and the runner's lead foot or hand
+  const kset=PL.kind==='ifly'?0:clamp((t-((PL.tC||0)-1.25))/.75,0,1),kt=PL.kind==='ifly'?0:clamp((t-((PL.tC||0)-1.0))/.75,0,1);
+  if(PL.kind!=='ifly'&&!PL.frame){const pts=[{x:PL.focus.x,y:.3,z:PL.focus.z}];
+    const near=q=>q&&Math.hypot(q.x-PL.focus.x,q.z-PL.focus.z)<14; // only what happens at your bag
+    for(const F of PL.fielders){if(F.stretch&&near(F.stretch.glove))pts.push(F.stretch.glove);if(F.tag&&near(F.tag.tagPt))pts.push(F.tag.tagPt,F.tag.glove)}
+    for(const R of [PL.run,PL.run2])if(R&&R.contact<1e8){const a=runAt(R,R.contact);if(near(a.p))pts.push({x:a.p.x,y:.4,z:a.p.z},{x:a.p.x,y:3.4,z:a.p.z})}
+    const c={x:0,y:0,z:0};for(const q of pts){c.x+=q.x/pts.length;c.y+=q.y/pts.length;c.z+=q.z/pts.length}PL.frame={c,pts}}
+  if(PL.frame&&kt>0){const c=PL.frame.c,u=ease(kt);lx=lerp(lx,c.x,u);lz=lerp(lz,c.z,u);ly=lerp(ly,c.y,u)}
+  let zt=PL.kind==='ifly'?1.15:1.55;
+  if(PL.frame){const c=PL.frame.c,d0=Math.hypot(c.x-me.x,c.z-me.z)||1,f0=Math.min(H*1.05,W*1.1),half=Math.min(Math.atan(W/2/f0),Math.atan(H/2/f0));let need=.05;
+    const yc=Math.atan2(c.x-me.x,c.z-me.z);for(const q of PL.frame.pts){const dy=Math.abs(((Math.atan2(q.x-me.x,q.z-me.z)-yc+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI),dv=Math.abs(Math.atan2(q.y-c.y,d0));need=Math.max(need,dy,dv)}
+    zt=clamp(Math.tan(half)/Math.tan(need*1.9+.04),1,2.3)}
+  C3.zoom=1+(zt-1)*ease(kt);
+  C3.x=me.x;C3.z=me.z;C3.y=lerp(5.3,3.8,ease(kset))+(career.up.camp?.01:.04)*(1-kset)*Math.sin(t*9);const ty=Math.atan2(lx-me.x,lz-me.z),dist=Math.hypot(lx-me.x,lz-me.z);
   C3.yaw=C3.yaw0===undefined?ty:C3.yaw+(((ty-C3.yaw+Math.PI)%(2*Math.PI)+2*Math.PI)%(2*Math.PI)-Math.PI)*.25;C3.yaw0=1;
   const tp=Math.atan2(C3.y-ly,dist);C3.pitch+=(tp-C3.pitch)*.25;
   drawField3();
@@ -1054,7 +1066,7 @@ function initGL(){
     const S=new T.Scene();S.fog=new T.Fog(0x0c1c2c,520,1500);
     const cam=new T.PerspectiveCamera(40,1.6,.25,3000);
     GL={T,R,S,cam,glc,rigs:[],ri:0,balls:[],bi:0,geo:{cyl:new T.CylinderGeometry(1,1,1,14),sph:new T.SphereGeometry(1,28,20),half:new T.SphereGeometry(1,20,10,0,Math.PI*2,0,Math.PI/2),box:new T.BoxGeometry(1,1,1),bat:new T.CylinderGeometry(1,.42,1,12),taper:new T.CylinderGeometry(1,.74,1,16),limb:new T.CylinderGeometry(.82,1,1,12),disc:new T.CircleGeometry(1,24)},UP:new T.Vector3(0,1,0),M4:new T.Matrix4(),v1:new T.Vector3(),v2:new T.Vector3(),v3:new T.Vector3()};
-    {const lathe=pts=>new T.LatheGeometry(pts.map(([r,y])=>new T.Vector2(Math.max(r,.001),y-.5)),22);
+    {const lathe=pts=>{const g=new T.LatheGeometry(pts.map(([r,y])=>new T.Vector2(Math.max(r,.001),y-.5)),22),P=g.attributes.position,U=g.attributes.uv;for(let i=0;i<U.count;i++)U.setY(i,P.getY(i)+.5);U.needsUpdate=true;return g};
      Object.assign(GL.geo,{torsoA:lathe([[0,0],[.74,0],[.77,.1],[.82,.28],[.93,.48],[1,.64],[.99,.78],[.88,.91],[.62,.985],[0,1]]),
        hipsA:lathe([[0,0],[.78,.02],[.95,.2],[1,.45],[.97,.72],[.92,1],[0,1]]),
        thighA:lathe([[0,0],[.95,0],[1,.12],[.98,.34],[.88,.6],[.72,.86],[.63,1],[0,1]]),
@@ -1147,14 +1159,19 @@ const yawOf=fw=>Math.atan2(fw[0],-fw[2]);
 const sub3=(a,b)=>[a[0]-b[0],a[1]-b[1],a[2]-b[2]],mix=(a,b,u)=>[lerp(a[0],b[0],u),lerp(a[1],b[1],u),lerp(a[2],b[2],u)],add3=(a,b)=>[a[0]+b[0],a[1]+b[1],a[2]+b[2]];
 // j: hipL hipR kL kR fL fR shL shR eL eR hL hR hd (all [x,y,z] game coords); st: colours and gear
 function glJersey(m,key){if(!key){if(m.material.map){m.material.map=null;m.material.needsUpdate=true}return}
-  GL.jt=GL.jt||{};let t=GL.jt[key];if(!t){const [kind,c1,num,ab]=key.split('|'),cv=document.createElement('canvas');cv.width=512;cv.height=256;const g=cv.getContext('2d');
+  GL.jt=GL.jt||{};let t=GL.jt[key];if(!t){const [kind,c1,num,word,fTop]=key.split('|'),cv=document.createElement('canvas');cv.width=512;cv.height=256;const g=cv.getContext('2d');
     g.fillStyle='#fff';g.fillRect(0,0,512,256);
     if(kind==='h'){g.fillStyle=c1;g.globalAlpha=.5;for(let x=0;x<512;x+=11)g.fillRect(x,0,1.6,256)}
     else{g.globalAlpha=.07;for(let i=0;i<3000;i++){g.fillStyle=Math.random()<.5?'#000':'#fff';g.fillRect(Math.random()*512,Math.random()*256,1.5,1.5)}}
-    g.globalAlpha=1;g.fillStyle=c1;g.strokeStyle='#fff';g.lineWidth=5;g.textAlign='center';g.textBaseline='middle';
-    g.font='700 92px Oswald,Impact,sans-serif';g.strokeText(num,256,92);g.fillText(num,256,92);
-    g.font='700 46px Oswald,Impact,sans-serif';for(const x of [0,512]){g.strokeText(ab,x,84);g.fillText(ab,x,84)}
-    g.fillRect(0,250,512,6); // waist piping at the belt
+    // button placket down the front (u=0 is the chest), with a shadow line each side
+    g.globalAlpha=.22;g.fillStyle='#000';for(const x of [-9,9,503,521])g.fillRect(x-1,8,2,248);g.globalAlpha=1;
+    g.fillStyle='#e9e6dc';g.strokeStyle='#8a877c';g.lineWidth=1.2;for(let y=30;y<250;y+=34)for(const x of [0,512]){g.beginPath();g.arc(x,y,3.6,0,6.3);g.fill();g.stroke()}
+    // the chest letters: their underside sits exactly at this batter's top of the zone (fTop = height fraction up the torso)
+    const yb=Math.round((1-(+fTop))*256);g.fillStyle=c1;g.strokeStyle='#fff';g.lineWidth=5;g.lineJoin='round';g.textAlign='center';g.textBaseline='alphabetic';
+    let fs=54;g.font=`italic 700 ${fs}px Oswald,Impact,sans-serif`;const w=g.measureText(word).width;if(w>190){fs=Math.floor(fs*190/w);g.font=`italic 700 ${fs}px Oswald,Impact,sans-serif`}
+    for(const x of [0,512]){g.strokeText(word,x,yb);g.fillText(word,x,yb)}
+    g.fillRect(-120,yb+5,240,3);g.fillRect(392,yb+5,240,3); // underline swash right under the letters
+    g.textBaseline='middle';g.font='700 92px Oswald,Impact,sans-serif';g.strokeText(num,256,Math.min(100,yb-30));g.fillText(num,256,Math.min(100,yb-30));
     const keys=Object.keys(GL.jt);if(keys.length>40){GL.jt[keys[0]].dispose();delete GL.jt[keys[0]]}
     t=new THREE.CanvasTexture(cv);t.anisotropy=4;GL.jt[key]=t}
   if(m.material.map!==t){m.material.map=t;m.material.needsUpdate=true}}
@@ -1223,7 +1240,7 @@ function glBatter(now){const B=G.batter,team=bat(),p=batterPose(now),dirA=-B.sgn
   // back side = catcher side
   glBody({hipL:q.hB,hipR:q.hF,kL:q.kB,kR:q.kF,fL:q.fB,fR:q.fF,shL:q.sB,shR:q.sF,eL:q.eB,eR:q.eF,hL:q.hn,hR:q.hn,hd:q.hd},
     {uni:home?'#f1efe8':'#a7acb2',pants:home?'#f7f5ee':'#b9bec4',cap:team.c1,skin:B.skin,k:1,face:[dirA,0,0],helmet:[0,0,1],bat:[hnd,tip],sleeve:team.c1,sock:team.c1,
-     jt:(home?'h|':'r|')+team.c1+'|'+B.num+'|'+team.abbr,gloves:B.num%2?'#151515':team.c1,lm:{crease:home?'#a9a69c':'#7d8288',bf:(B.belt-3*B.crouch*k)/(B.shoulder-3*B.crouch*k),hol:1.6*B.crouch*k-B.bot,socks:B.num%3===0}})}
+     jt:(home?'h|':'r|')+team.c1+'|'+B.num+'|'+(home?team.name:team.city).toUpperCase()+'|'+((B.top-B.belt)/(B.shoulder-.14*k-B.belt)).toFixed(3),gloves:B.num%2?'#151515':team.c1,lm:{crease:home?'#a9a69c':'#7d8288',bf:(B.belt-3*B.crouch*k)/(B.shoulder-3*B.crouch*k),hol:1.6*B.crouch*k-B.bot,socks:B.num%3===0}})}
 function pitcherJoints(now){const P=fld().pitcher,m=P.throws==='R'?1:-1;
   let t=0;if(cur&&state!=='between')t=(now-(cur.release-1250))/1000;t=clamp(t,0,1.65);
   let i=0;while(i<PK.length-2&&t>PK[i+1].t)i++;const A=PK[i],B=PK[i+1],u=ease(clamp((t-A.t)/(B.t-A.t),0,1));

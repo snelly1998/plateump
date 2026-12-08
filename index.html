@@ -52,6 +52,7 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;padding:8px
 button{font:inherit;cursor:pointer;border-radius:10px;border:0;min-height:44px}
 button:focus-visible,select:focus-visible{outline:3px solid #fff;outline-offset:2px}
 .go{background:var(--red);color:#fff;font:700 20px Oswald,sans-serif;padding:10px 22px;margin-top:8px}
+.tabs{display:flex;gap:6px;margin:0 0 14px}.tabs button{flex:1;background:#0b2a1e;color:var(--mute);border:1px solid var(--line);font:600 17px Oswald,sans-serif}.tabs button.on{background:var(--ink);color:#0b2a1e}
 .ghost{background:transparent;color:var(--mute);border:1px solid var(--line);padding:8px 14px;font-size:14px;margin:8px 0 0 8px}
 .calls{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:12px}
 .calls button{font:700 clamp(22px,3.4vw,32px)/1 Oswald,sans-serif;padding:16px;color:#fff}
@@ -208,11 +209,12 @@ const SHOP=[
   {id:'pr',name:'PR rep on retainer',price:[250],desc:'After a game where the fans end below 50, your rep wins back 12 points ($150 each time).'},
   {id:'shoes',name:'Field shoes',price:[300],desc:'Reach your angle faster as a base umpire. Takes effect once you work the bases.'},
   {id:'lobby',name:'Lobby the league',price:[1800,9000,20000],unlock:[1,3,4],tn:['1 umpire review per game','Team ABS challenges, 2 per team','Replay review on base plays'],desc:'Spend to push the league toward review systems. Each tier unlocks at a higher level.'}];
+let SOLO=null; // a single game runs on a throwaway career, so the real one is never touched
 let career=fresh(),opts={inn:3,sound:true,mode:'full',diff:'easy'};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&typeof s.level==='number'){career=Object.assign(fresh(),s);career.up=Object.assign(fresh().up,s.up||{})}
   const o=JSON.parse(localStorage.getItem(KEY+'-opts'));if(o)opts=Object.assign(opts,o)}catch(e){}
 opts.mode='full'; // action at-bats were retired: short games now start late in a real game
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(career));localStorage.setItem(KEY+'-opts',JSON.stringify(opts))}catch(e){}};
+const save=()=>{if(SOLO)return;try{localStorage.setItem(KEY,JSON.stringify(career));localStorage.setItem(KEY+'-opts',JSON.stringify(opts))}catch(e){}};
 
 // ================= rosters =================
 function makeBatter(i,pos){
@@ -244,6 +246,7 @@ const CAM={x:0,y:3.8,z:-4.9,tx:0}; // the slot: an arm's length behind the catch
 
 function newGame(){
   const L=LEVELS[career.level],ts=TEAMS[career.level].slice().sort(()=>Math.random()-.5);
+  if(SOLO)SOLO.teams.forEach((a,i)=>{const j=ts.findIndex(t=>t.abbr===a);if(a&&j>=i)[ts[i],ts[j]]=[ts[j],ts[i]]});
   G={away:makeTeam(ts[0]),home:makeTeam(ts[1]),inn:1,top:true,outs:0,b:0,s:0,bases:[null,null,null],L,
      calls:[],abPitches:[],regIn:9,startInn:{3:7,6:4}[opts.inn]||1,batter:null,over:false,mode:'full',hard:opts.diff==='hard',argueQ:[],paLeft:8,fans:70,warned:{},ejections:[],ignoredLine:0,argue:null,gtype:career.post.length?career.post[0]:'regular',umpRev:career.up.lobby>=1?1:0,teamCh:career.up.lobby>=2?{}:null,pitches:0,injured:false,bob:0,role:ROT[career.games%4],bcalls:[],replays:{},play:null};
   G.fans=clamp(70+repOf(G.home)*.35,15,95);G.away.runs=[0];G.home.runs=[];
@@ -368,12 +371,12 @@ function heatCap(who,lvl,jump){lvl=Math.min(lvl,Math.floor(who.heat||0)+(jump||1
 
 // ================= saving a game in progress =================
 const GKEY=KEY+'-game';
-function saveGame(){if(!G||G.over)return;try{
+function saveGame(){if(!G||G.over||SOLO)return;try{
   const skip=new Set(['argue','argueQ','play','snapC','lastRec','timer','timerFn','afterPlay','replay','reviewing','batter']);const o={};
   for(const k in G)if(!skip.has(k))o[k]=G[k];o.bases=G.bases.map(Boolean);
   localStorage.setItem(GKEY,JSON.stringify({g:o,games:career.games,b:G.b,s:G.s}))}catch(e){}}
 function savedGame(){try{const x=JSON.parse(localStorage.getItem(GKEY));return x&&x.games===career.games?x:null}catch(e){return null}}
-const dropSave=()=>{try{localStorage.removeItem(GKEY)}catch(e){}};
+const dropSave=()=>{if(SOLO)return;try{localStorage.removeItem(GKEY)}catch(e){}};
 function resumeGame(){const x=savedGame();if(!x)return home();initAudio();
   G=x.g;G.mode='full';G.regIn=9;G.hard=opts.diff==='hard'; // the difficulty picked on the home screen applies to a resumed game too
   G.argueQ=[];G.argue=null;G.play=null;G.bases=G.bases.map(v=>v?{name:'runner'}:null);G.L=LEVELS[career.level];
@@ -503,7 +506,7 @@ function proj(x,y,z){const d=Math.max(.35,z-CAM.z);return{x:W/2+PAN+F*(x-CAM.x)/
 function resize(){
   const r=cv.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);
   W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
-  F=Math.min(H*1.02,W*1.2);HY=H*.31;
+  F=Math.min(H*.6,W*.6);HY=H*.44; // wide enough to see the whole hitter from the slot
   const tr=tc.getBoundingClientRect();tc.width=tr.width*dpr;tc.height=tr.height*dpr;tx.setTransform(dpr,0,0,dpr,0,0);
   crowd=null;drawTracker();resizeGL();
 }
@@ -1594,6 +1597,7 @@ function drawTracker(){
 // ================= screens =================
 function ladder(){return`<div class="ladder">${LEVELS.map((l,i)=>`<span class="${i===career.level?'cur':i<career.level?'done':''}">${l.short}</span>`).join('')}</div>`}
 function home(){
+  if(SOLO){career=SOLO.real;SOLO=null}
   $('bPause').hidden=true;paused=false;$('pzo').hidden=true;
   G=null;cur=null;state='idle';setButtons(false);renderSB();lower(null);board('');drawTracker();
   const L=LEVELS[career.level],acc=career.calls?(career.correct/career.calls*100).toFixed(1)+'%':'—',top=career.level===LEVELS.length-1;
@@ -1601,7 +1605,8 @@ function home(){
   $('abCard').innerHTML='<h3>At bat</h3><p class="note">Lineups post at first pitch.</p>';
   $('log').innerHTML='<li><span class="note">No calls yet.</span></li>';
   $('overlay').className='';
-  $('overlay').innerHTML=`<div class="card">
+  if(opts.menu==='single')return singleMenu();
+  $('overlay').innerHTML=`<div class="card">${menuTabs()}
     <h2>${career.games?esc(L.name):'Welcome, rookie ump'}</h2>
     <p>You're one of a four-umpire crew, and the crew rotates each game: home plate, then third, second and first base. On base days the at-bats go by quickly and you call the plays at your bag: bang-bang plays at first, tags, pickoffs, steals, double plays and infield flies. On plate days you work the slot behind the catcher. Every batter has his own stance, height and strike zone, and every pitcher has his own arsenal. When a hitter takes a pitch, call it a <b>ball</b> or a <b>strike</b>. Swings, fouls and balls in play need no call. There is no strike-zone help at any level: the zone runs from the hollow below the kneecap to the midpoint between the belt and the shoulders, and any part of the ball touching it over the plate is a strike.</p>
     ${ladder()}
@@ -1623,8 +1628,39 @@ function home(){
   </div>`;
   document.querySelectorAll('[data-buy]').forEach(b=>b.onclick=()=>{const it=SHOP.find(x=>x.id===b.dataset.buy),lv=career.up[it.id],price=it.price[lv];if(price==null||career.cash<price)return;career.cash-=price;career.up[it.id]=lv+1;save();home()});
   $('start').onclick=startGame;if($('resume'))$('resume').onclick=resumeGame;$('diff').onchange=e=>{opts.diff=e.target.value;save()};$('inn').onchange=e=>{opts.inn=+e.target.value;save()};$('snd').onchange=e=>{opts.sound=e.target.checked;save()};$('slen').onchange=e=>{career.slen=+e.target.value;if(career.sg>=career.slen&&!career.post.length){career.sg=career.slen-1}save();home()};
+  wireTabs();
   $('reset').onclick=()=>{$('reset').textContent='Tap again to erase your career';$('reset').onclick=()=>{career=fresh();save();home()}};
 }
+function menuTabs(){return`<div class="tabs" role="tablist"><button role="tab" data-menu="career" class="${opts.menu!=='single'?'on':''}">Career</button><button role="tab" data-menu="single" class="${opts.menu==='single'?'on':''}">Single Game</button></div>`}
+function wireTabs(){document.querySelectorAll('[data-menu]').forEach(b=>b.onclick=()=>{opts.menu=b.dataset.menu;save();home()})}
+function singleMenu(){
+  const sg=opts.sg=Object.assign({lvl:0,role:'HP',home:'',away:'',gt:'regular'},opts.sg||{}),tm=TEAMS[sg.lvl];
+  const tsel=(id,v)=>`<select id="${id}"><option value="">Random</option>${tm.map(t=>`<option value="${t.abbr}" ${v===t.abbr?'selected':''}>${esc(t.city)} ${esc(t.name)}</option>`).join('')}</select>`;
+  $('overlay').innerHTML=`<div class="card">${menuTabs()}
+    <h2>Single Game</h2>
+    <p>Work one game at any level, from rookie ball to the Majors. Nothing here touches your career: no pay, no standings, no fan opinion and no saved progress. You get the full umpire scorecard at the end.</p>
+    <div class="opts"><label>Level <select id="sLvl">${LEVELS.map((l,i)=>`<option value="${i}" ${sg.lvl===i?'selected':''}>${l.name}</option>`).join('')}</select></label>
+    <label>Position <select id="sRole">${['HP','3B','2B','1B'].map(r=>`<option value="${r}" ${sg.role===r?'selected':''}>${ROLE_N[r]}</option>`).join('')}</select></label>
+    <label>Away ${tsel('sAway',sg.away)}</label><label>Home ${tsel('sHome',sg.home)}</label>
+    <label>Game <select id="sGt">${Object.keys(GTYPE).map(k=>`<option value="${k}" ${sg.gt===k?'selected':''}>${GTYPE[k].n}</option>`).join('')}</select></label>
+    <label>Innings you work <select id="inn">${[[3,'Last 3 (you take over in the 7th)'],[6,'Last 6 (you take over in the 4th)'],[9,'All 9']].map(([n,t])=>`<option value="${n}" ${opts.inn===n?'selected':''}>${t}</option>`).join('')}</select></label>
+    <label>Difficulty <select id="diff"><option value="easy" ${opts.diff==='easy'?'selected':''}>Easy: see each result</option><option value="hard" ${opts.diff==='hard'?'selected':''}>Hard (realistic): results only at the end</option></select></label>
+    <label><input type="checkbox" id="snd" ${opts.sound?'checked':''}> Ballpark sound</label></div>
+    <p class="note">${esc(LEAGUES[sg.lvl])}. Pitchers throw harder and with sharper command the higher you go. The scorecard grades you against the ${LEVELS[sg.lvl].need}% bar for this level.</p>
+    <button class="go" id="sPlay">Play ball</button></div>`;
+  wireTabs();
+  $('sLvl').onchange=e=>{sg.lvl=+e.target.value;sg.home=sg.away='';save();singleMenu()};
+  $('sRole').onchange=e=>{sg.role=e.target.value;save()};$('sGt').onchange=e=>{sg.gt=e.target.value;save()};
+  $('sAway').onchange=e=>{sg.away=e.target.value;if(sg.away&&sg.away===sg.home){sg.home='';$('sHome').value=''}save()};
+  $('sHome').onchange=e=>{sg.home=e.target.value;if(sg.home&&sg.home===sg.away){sg.away='';$('sAway').value=''}save()};
+  $('diff').onchange=e=>{opts.diff=e.target.value;save()};$('inn').onchange=e=>{opts.inn=+e.target.value;save()};$('snd').onchange=e=>{opts.sound=e.target.checked;save()};
+  $('sPlay').onclick=startSingle;
+}
+function startSingle(){const sg=opts.sg,real=career,c=fresh(),idx=ROT.indexOf(sg.role);
+  c.level=sg.lvl;c.up=JSON.parse(JSON.stringify(real.up||c.up));c.post=sg.gt==='regular'?[]:[sg.gt];
+  c.games=(sg.gt==='regular'?4*ri(2,24):112)+Math.max(0,idx); // a date in the season, or late September for the playoffs; games%4 picks the position
+  if(sg.lvl===4)c.mlbSeasons=real.level===4?real.mlbSeasons:0;
+  SOLO={real,teams:[sg.away,sg.home]};career=c;$('careerLine').textContent=`Single game · ${LEVELS[sg.lvl].name} · career untouched`;startGame()}
 function newSeason(){career.season++;career.sg=0;career.sCalls=0;career.sRight=0;career.post=[];if(career.level===4)career.mlbSeasons++}
 function gameDate(n){const d=new Date(2027,3,2+Math.floor(n*1.6));return d.toLocaleDateString('en-US',{weekday:'short',month:'short',day:'numeric'})}
 function startGame(){
@@ -1660,7 +1696,7 @@ function endGame(walkoff){
     const r1=clamp(Math.round(r0*.92+d),-100,100);career.rep[k]=r1;repD[t.abbr]=[r0,r1]}
   const dateStr=gameDate(career.games);career.games++;career.calls+=n;career.correct+=right;career.history.push({lvl:career.level,acc:+acc.toFixed(1)});
   career.fans=(career.fans||[]).concat(Math.round(G.fans)).slice(-30);
-  if(!n){head='Quiet day';verdict='Nothing came to your base that needed a call. The game still counts toward your season.'}
+  if(!n){head='Quiet day';verdict='Nothing came to your base that needed a call. '+(SOLO?'Nothing to grade this time.':'The game still counts toward your season.')+''}
   else if(acc>=L.need&&G.fans>=35&&!badEj){career.good++;head='Grade A';verdict=`That clears the ${L.need}% bar.`}
   else if(acc>=L.need){head='Supervisor flagged it';verdict=badEj?'Your calls were good, but the league office is reviewing an ejection without cause.':'Your calls were good, but you lost the crowd.'}
   else{head=acc>=L.need-6?'Solid, not quite':'Rough night';verdict=`The bar at ${L.name} is ${L.need}%.`}
@@ -1674,20 +1710,20 @@ function endGame(walkoff){
   $('overlay').innerHTML=`<div class="card"><h2>${head}</h2>
     <p>${dateStr} · Final${walkoff?' (walk-off)':''}: ${esc(G.away.name)} ${G.away.R}, ${esc(G.home.name)} ${G.home.R}</p>
     ${`<div class="scroll"><table style="width:100%;font-size:14px;border-collapse:collapse;text-align:right"><tr style="color:var(--mute)"><td></td>${Array.from({length:G.inn},(_,i)=>`<td>${i+1}</td>`).join('')}<td>R</td><td>H</td></tr>${line(G.away)}${line(G.home)}</table></div>`}
-    <div class="stats"><div><b>$${pay.toLocaleString()}</b><span>Game pay${G.injured?' (left injured)':''}</span></div><div><b>${esc(gt.n)}</b><span>${ROLE_N[G.role]}${G.role==='HP'?' 1.25x':''}${gt.m>1?' · '+gt.m+'x pay':''}${crewChief()?' · crew chief':''}</span></div><div><b>$${career.cash.toLocaleString()}</b><span>Bank</span></div></div>
-    <p>${bonus?`Includes a 10% bonus for 95%+. `:''}${fine?`Fined $${fine} for ejections without cause. `:''}${prFee?`Your PR rep won back 12 fan points ($150). `:''}${G.calls.filter(x=>x.overturned).length?`${G.calls.filter(x=>x.overturned).length} call(s) overturned on review. `:''}${seasonNote}</p>
+    ${SOLO?`<div class="stats"><div><b>${esc(L.short)}</b><span>Single game · career untouched</span></div><div><b>${esc(gt.n)}</b><span>${ROLE_N[G.role]}</span></div><div><b>${n}</b><span>Calls made</span></div></div>`:`<div class="stats"><div><b>$${pay.toLocaleString()}</b><span>Game pay${G.injured?' (left injured)':''}</span></div><div><b>${esc(gt.n)}</b><span>${ROLE_N[G.role]}${G.role==='HP'?' 1.25x':''}${gt.m>1?' · '+gt.m+'x pay':''}${crewChief()?' · crew chief':''}</span></div><div><b>$${career.cash.toLocaleString()}</b><span>Bank</span></div></div>`}
+    ${SOLO?'':`<p>${bonus?`Includes a 10% bonus for 95%+. `:''}${fine?`Fined $${fine} for ejections without cause. `:''}${prFee?`Your PR rep won back 12 fan points ($150). `:''}${G.calls.filter(x=>x.overturned).length?`${G.calls.filter(x=>x.overturned).length} call(s) overturned on review. `:''}${seasonNote}</p>`}
     <h3 style="margin:14px 0 0">Umpire scorecard</h3>
     <div class="stats"><div><b>${acc.toFixed(1)}%</b><span>Accuracy (${right}/${n})</span></div><div><b>${missK.length}</b><span>Strikes called balls</span></div><div><b>${missB.length}</b><span>Balls called strikes</span></div></div>
     <div class="stats"><div><b>${favTeam?esc(favTeam.abbr):'Even'}</b><span>Team your misses favored</span></div><div><b>${favTeam?'+'+Math.abs(favTeam===G.home?reHome:-reHome).toFixed(2):'0.00'}</b><span>Expected runs added</span></div><div><b>${favTeam?'+'+(Math.abs(wpH)*100).toFixed(1)+'%':'0.0%'}</b><span>Win probability added</span></div></div>
     <div class="stats"><div><b style="color:${G.fans>=60?'#7fe0a6':G.fans>=35?'#ffd24a':'#ff8a8a'}">${Math.round(G.fans)}</b><span>Fan happiness</span></div><div><b>${G.ejections.length}</b><span>Ejections${badEj?` (${badEj} without cause)`:''}</span></div><div><b>${G.ignoredLine}</b><span>Times you let a player cross the line</span></div></div>
     ${G.bcalls.length?`<p>Base calls: ${G.bcalls.filter(x=>x.right).length} of ${G.bcalls.length} right${G.bcalls.some(x=>x.overturned)?', '+G.bcalls.filter(x=>x.overturned).length+' overturned on replay':''}.</p>`:''}
     ${G.ejections.length?`<p>${G.ejections.map(e=>`${esc(e.name)} (${e.team} ${e.role}${e.star?', star':''}): ${e.justified?'justified':'no cause'}`).join(' · ')}</p>`:''}
-    <p>${[G.away,G.home].map(t=>{const [r0,r1]=repD[t.abbr],[tag,col]=repTag(r1);return`${esc(t.name)} fans: <b style="color:${col}">${tag}</b> (${r1-r0>=0?'+':''}${r1-r0})`}).join(' · ')}</p>
+    ${SOLO?'':`<p>${[G.away,G.home].map(t=>{const [r0,r1]=repD[t.abbr],[tag,col]=repTag(r1);return`${esc(t.name)} fans: <b style="color:${col}">${tag}</b> (${r1-r0>=0?'+':''}${r1-r0})`}).join(' · ')}</p>`}
     <canvas class="sc" id="scc"></canvas>
     <p>${verdict}</p>
     ${worst.length?`<ol class="miss">${worst.map(x=>x.base?`<li>${x.inn}, ${esc(x.title)}: called ${x.kind==='ifly'?(x.called?'infield fly':'no infield fly'):(x.called?'out':'safe')}, ${x.kind==='ifly'?'it was '+(x.truth?'':'not ')+'an infield fly':'really '+(x.truth?'out':'safe')+' by '+x.ms+' ms'}, ${(x.dWP>=0?'+':'')+(x.dWP*100).toFixed(1)}% ${G.home.abbr} win prob</li>`:`<li>${x.inn}, ${x.count}, ${esc(x.batter)}: ${x.mph.toFixed(0)} mph ${esc(x.type)} called ${x.called?'strike':'ball'}, ${x.inches.toFixed(1)} in ${x.inZone?'inside':'outside'} the zone, ${(x.dWP>=0?'+':'')+(x.dWP*100).toFixed(1)}% ${G.home.abbr} win prob</li>`).join('')}</ol>`:'<p>Not a single missed call.</p>'}
-    ${ladder()}
-    <button class="go" id="cont">Back to the clubhouse</button></div>`;
+    ${SOLO?'':ladder()}
+    <button class="go" id="cont">${SOLO?'Back to the menu':'Back to the clubhouse'}</button></div>`;
   $('cont').onclick=home;
   const s=$('scc'),g=s.getContext('2d'),w=s.clientWidth,h=s.clientHeight;s.width=w*dpr;s.height=h*dpr;g.setTransform(dpr,0,0,dpr,0,0);
   const sc=h/3.2,X=x=>w/2+x*sc,Y=t=>h-14-t*(h-28);
@@ -1709,7 +1745,7 @@ addEventListener('keydown',e=>{if(e.repeat||e.target.tagName==='SELECT')return;c
   else if(k==='s'||k==='arrowright'){press(true);e.preventDefault()}
   else if(k==='r'){useUmpReview();e.preventDefault()}
   else if(state==='argue'&&'123'.includes(k)&&k){resolveArgue(['ignore','warn','eject'][+k-1]);e.preventDefault()}
-  else if(k==='enter'&&state==='idle'){const b=$('resume')||$('start')||$('cont');if(b&&!$('overlay').classList.contains('hide')){b.click();e.preventDefault()}}});
+  else if(k==='enter'&&state==='idle'){const b=$('resume')||$('start')||$('sPlay')||$('cont');if(b&&!$('overlay').classList.contains('hide')){b.click();e.preventDefault()}}});
 window.__bp={cur:()=>cur&&{inZone:cur.inZone,miss:cur.miss,key:cur.key,mph:cur.mph},state:()=>state};
 initGL();
 home();

@@ -26,6 +26,13 @@ main{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;padding:8px
 .sb{position:absolute;top:10px;left:10px;display:flex;gap:6px;flex-wrap:wrap;pointer-events:none;right:10px}
 .sb>div{background:#08160fe8;border:1px solid #2c5a43;border-radius:8px;padding:4px 10px;font:500 15px/1.35 Oswald,sans-serif;display:flex;align-items:center;gap:8px}
 .sb b{font-weight:700;color:#fff}.sb .lab{color:var(--mute)}
+.sb>div.bug{padding:0;gap:0;border-radius:6px;overflow:hidden;background:linear-gradient(#202a38,#0b1119);border:1px solid #ffffff2a;box-shadow:0 3px 10px #0009}
+.bug>span{display:flex;align-items:center;gap:6px;padding:0 9px;border-left:1px solid #ffffff1f}.bug>span:first-child{border-left:0;padding:0}
+.bug .tms{display:grid;grid-template-rows:1fr 1fr}.bug .tm{display:flex;align-items:center;gap:7px;padding:1px 8px 1px 0;font:600 15px/1.25 Oswald,sans-serif;color:#dfe6ee}
+.bug .tm i{width:5px;align-self:stretch}.bug .tm b{margin-left:auto;min-width:1.3em;text-align:right;font-size:17px}.bug .tm.bat{background:#ffffff12}
+.bug .cnt{font:700 19px Oswald,sans-serif;color:#fff;letter-spacing:.5px}.bug .inn{font:700 15px Oswald,sans-serif;color:#fff;flex-direction:column;gap:0;line-height:1}
+.bug .outs{display:flex;gap:3px}.bug .outs i{width:8px;height:8px;border-radius:50%;border:1.5px solid #c8d2dc}.bug .outs i.on{background:#ffd24a;border-color:#ffd24a}
+.sb>div.mini{font-size:13px;padding:2px 8px;background:#08160fcc}
 .sb table{border-collapse:collapse}.sb td{padding:0 4px;text-align:right}.sb td:first-child{text-align:left;color:var(--mute)}
 .dots i{display:inline-block;width:9px;height:9px;border-radius:50%;border:1.5px solid #8fb29f;margin-left:2px}
 .dots i.on.o{background:var(--red);border-color:var(--red)}
@@ -223,11 +230,19 @@ function makeBatter(i,pos){
   const contact=rnd(.8,1.15),power=rnd(.55,1.5),disc=rnd(.7,1.3);
   const avg=clamp(.205+(contact-.8)*.22+rnd(-.02,.02)-(power-1)*.02,.180,.330);
   const r=Math.random(),bats=r<.58?'R':r<.9?'L':'S';
-  return{name:one(FIRST)+' '+one(LAST),num:ri(1,79),pos,bats,h:clamp(6.1+gauss()*.22,5.5,6.75),crouch:rnd(.86,1),w:rnd(1.5,2.4),open:rnd(-.35,.3),
+  return stanceStyle({name:one(FIRST)+' '+one(LAST),num:ri(1,79),pos,bats,h:clamp(6.1+gauss()*.22,5.5,6.75),crouch:rnd(.86,1),w:rnd(1.5,2.4),open:rnd(-.35,.3),
     hands:rnd(4.5,5.3),lay:rnd(.3,1.5),kick:Math.random()<.45?rnd(.2,.6):rnd(0,.12),stride:rnd(.25,.7),waggle:rnd(.02,.12),
     contact,power,disc,avg,obp:avg+.055+(disc-.7)*.09,hr:Math.round(power*13*rnd(.7,1.3)),
-    skin:one(SKIN),today:{ab:0,h:0,bb:0,k:0,hr:0},temper:Math.random()**1.6,mood:0,get star(){return this.avg>=.290||this.hr>=22}};
+    skin:one(SKIN),today:{ab:0,h:0,bb:0,k:0,hr:0},temper:Math.random()**1.6,mood:0,get star(){return this.avg>=.290||this.hr>=22}});
 }
+function stanceStyle(B){ // a hitter's own stance, kept all game: feet, posture, hands and load
+  const pick=a=>a[Math.floor(Math.random()*a.length)],st=[];
+  const feet=pick(['square','square','open','closed']),post=pick(['normal','normal','crouched','upright']),hands=pick(['normal','normal','high','low']),load=pick(['kick','kick','tap','none']);
+  if(feet==='open'){B.open=rnd(-.62,-.42);st.push('open')}else if(feet==='closed'){B.open=rnd(.35,.5);st.push('closed')}else B.open=rnd(-.12,.12);
+  if(post==='crouched'){B.crouch=rnd(.8,.85);B.w=rnd(2.3,2.7);st.push('crouched')}else if(post==='upright'){B.crouch=rnd(.96,1);B.w=rnd(1.4,1.75);st.push('upright')}else{B.crouch=rnd(.88,.94);B.w=rnd(1.75,2.3)}
+  if(hands==='high'){B.hands=rnd(5.35,5.6);B.lay=rnd(.15,.35);st.push('hands high')}else if(hands==='low'){B.hands=rnd(4.25,4.5);B.lay=rnd(1.3,1.7);st.push('hands low, bat laid back')}else{B.hands=rnd(4.7,5.1);B.lay=rnd(.5,1.1)}
+  if(load==='kick'){B.kick=rnd(.45,.75);B.stride=rnd(.5,.75);st.push('leg kick')}else if(load==='tap'){B.kick=rnd(.12,.22);B.stride=rnd(.35,.55);st.push('toe tap')}else{B.kick=0;B.stride=rnd(.08,.2);B.w+=.25;st.push('no stride')}
+  B.style=st.join(', ');return B}
 function lookOf(p,kind){if(p.lk)return p.lk;const r=Math.random,h=p.h||(kind==='pit'?rnd(6.0,6.7):6.1),pw=p.power||(kind==='pit'?rnd(.75,1.1):1);
   if(!p.wt)p.wt=Math.round(clamp(190+(h-6.1)*54+(pw-1)*55+gauss()*12-(kind==='pit'?6:0),155,272));
   const si=Math.max(0,SKIN.indexOf(p.skin||'')),dark=si>=3;
@@ -238,13 +253,23 @@ function makePitcher(starter){
   const throws=Math.random()<.7?'R':'L',fb=Math.random()<.65?'FF':'SI';
   const pool=['SL','ST','CU','CH','FS','FC'].sort(()=>Math.random()-.5).slice(0,ri(2,3));
   const ars=[{k:fb,w:rnd(.4,.55)},...pool.map(k=>({k,w:rnd(.12,.28)}))];
-  return{name:one(FIRST)+' '+one(LAST),num:ri(11,68),throws,ars,velo:rnd(-2,2.5),cmd:rnd(.85,1.2),relX:rnd(1.5,2.2),relY:rnd(5.5,6.3),ext:rnd(5.9,6.9),pc:0,starter,temper:Math.random()**1.6,mood:0,star:starter&&Math.random()<.3};
-}
+  const P={name:one(FIRST)+' '+one(LAST),num:ri(11,68),throws,ars,velo:rnd(-2,2.5),cmd:rnd(.85,1.2),relX:rnd(1.5,2.2),relY:rnd(5.5,6.3),ext:rnd(5.9,6.9),pc:0,starter,temper:Math.random()**1.6,mood:0,star:starter&&Math.random()<.3};
+  return deliveryOf(P)}
+function deliveryOf(P){ // his own delivery, kept all game: arm slot (which sets where the ball comes out), leg lift, hand set, stride
+  const r=Math.random(),slot=r<.12?'over the top':r<.62?'three-quarter':r<.88?'low three-quarter':'sidearm';
+  const sl={'over the top':[-.35,1.3,1.7,6.2,6.6],'three-quarter':[0,1.6,2.2,5.6,6.2],'low three-quarter':[.45,2.2,2.7,5.0,5.6],'sidearm':[1,2.8,3.4,4.1,4.8]}[slot];
+  P.relX=rnd(sl[1],sl[2]);P.relY=rnd(sl[3],sl[4]);
+  const k=Math.random(),kick=k<.25?'high leg kick':k<.75?'normal leg lift':k<.9?'quick, low lift':'slide step';
+  const hs=Math.random(),set=hs<.3?'hands at the chest':hs<.75?'hands at the belt':'hands high';
+  const stride=rnd(.88,1.12);if(slot==='sidearm')P.ext=Math.max(P.ext,6.4);
+  P.dl={slot:sl[0],kick:{'high leg kick':1.45,'normal leg lift':1,'quick, low lift':.6,'slide step':.25}[kick],set:{'hands at the chest':.1,'hands at the belt':-.45,'hands high':.55}[set],stride,
+    name:`${slot}, ${kick}, ${set}`};return P}
 function makeTeam(t){const pos=POS.slice().sort(()=>Math.random()-.5);return Object.assign({},t,{mgr:{name:one(FIRST)+' '+one(LAST),temper:rnd(.2,1),mood:0,star:false,role:'manager'},lineup:pos.map((p,i)=>makeBatter(i,p)),idx:0,pitcher:makePitcher(true),runs:[],R:0,H:0})}
 
 // ================= game state =================
 let G=null,state='idle',cur=null,W=0,H=0,dpr=1,audio=null,amb=null;
-const CAM={x:0,y:3.8,z:-4.9,tx:0}; // the slot: an arm's length behind the catcher, head between him and the batter, eyes near the top of the zonelet F=1,HY=0,PAN=0;
+const CAM={x:0,y:3.8,z:-4.15,tx:0}; // the slot: an arm's length behind the catcher, head between him and the batter, eyes near the top of the zone
+let F=1,HY=0,PAN=0,F0=1,HY0=0,ZM=1;
 
 function newGame(){
   const L=LEVELS[career.level],ts=TEAMS[career.level].slice().sort(()=>Math.random()-.5);
@@ -321,13 +346,20 @@ function genPitch(){
   const p={key,type:d.n,mph:Math.round(mph*10)/10,x0,y0,z0,v,adec,ax,ay,vx,vy,Tc,tCatch:tAt(CATCH_Z),tFront:tAt(1.416),tBack:tAt(0),hand,tx,tz,intent,px,pz};
   {const a=.5*ay,c=y0-BALL_R,disc=vy*vy-4*a*c,tg=(-vy-Math.sqrt(Math.max(0,disc)))/(2*a);if(tg>0&&tg<p.tCatch){p.tg=tg;p.vyg=vy+ay*tg}}
   p.dirt=!!p.tg&&p.tg<p.tBack;
-  // rulebook: any part of the ball passing through any part of the zone over the plate
-  const samples=[p.tFront,(p.tFront+p.tBack)/2,p.tBack].map(t=>pos(p,t));
-  const dist=s=>{const ex=Math.abs(s.x)-(HALF_W+BALL_R),ezb=(B.bot-BALL_R)-s.y,ezt=s.y-(B.top+BALL_R);
-    const out=Math.hypot(Math.max(ex,0),Math.max(ezb,ezt,0));return out>0?out:Math.max(ex,ezb,ezt)};
-  p.miss=Math.min(...samples.map(dist));p.inZone=p.miss<=0;p.cross=samples[1];
+  // rulebook: the zone is the five-sided plate extruded from the hollow below the kneecap up to the top of the zone.
+  // Any part of the ball touching any part of that volume is a strike, so a breaking ball that clips the front edge or the back point counts.
+  let best=1e9,bs=null;const tA=tAt(2.2),tB=tAt(-.35);
+  for(let i=0;i<=60;i++){const q=pos(p,tA+(tB-tA)*i/60),d=zoneDist(q,B)-BALL_R;if(d<best){best=d;bs=q}}
+  p.miss=best;p.inZone=best<=0;p.cross=pos(p,(p.tFront+p.tBack)/2);p.near=bs;
   return p;
 }
+const PLATE=[[-.708,1.416],[.708,1.416],[.708,.708],[0,0],[-.708,.708]];
+function plateDist(x,z){ // signed distance from the plate's outline in the ground plane (negative inside)
+  let d=1e9,inside=false;for(let i=0,j=4;i<5;j=i++){const [ax,az]=PLATE[j],[bx,bz]=PLATE[i],ex=bx-ax,ez=bz-az,u=clamp(((x-ax)*ex+(z-az)*ez)/(ex*ex+ez*ez),0,1);
+    d=Math.min(d,Math.hypot(x-ax-ex*u,z-az-ez*u));if((az>z)!==(bz>z)&&x<ax+(z-az)*ex/ez)inside=!inside}
+  return inside?-d:d}
+function zoneDist(q,B){const dh=plateDist(q.x,q.z),dv=Math.max(B.bot-q.y,q.y-B.top); // signed distance from the 3D zone
+  return dh>0||dv>0?Math.hypot(Math.max(dh,0),Math.max(dv,0)):Math.max(dh,dv)}
 function pos(p,t){let y=p.y0+p.vy*t+.5*p.ay*t*t;if(p.tg&&t>p.tg){const d=t-p.tg;y=Math.max(BALL_R,BALL_R-.42*p.vyg*d-16*d*d)}return{x:p.x0+p.vx*t+.5*p.ax*t*t,y,z:p.z0-p.v*t+.5*p.adec*t*t}}
 
 // ================= run expectancy and win probability =================
@@ -472,7 +504,7 @@ function ejectCut(A,justified){
 function punchout(){const c=$('punch');c.className='punch on';setTimeout(()=>c.className='punch',1100)}
 
 // rulebook zone from the batter's body in his stance: top = midpoint of shoulders and belt, bottom = hollow under the kneecap
-function zoneOf(B){const c=B.crouch,k=B.h/6.1;B.belt=3.2*c*k;B.shoulder=4.575*c*k;B.top=+((B.belt+B.shoulder)/2).toFixed(2);B.bot=+(1.6*c*k-.08).toFixed(2)}
+function zoneOf(B){const c=B.crouch,k=B.h/6.1;B.belt=3.15*c*k;B.shoulder=4.475*c*k;B.top=+((B.belt+B.shoulder)/2).toFixed(2);B.bot=+(1.78*c*k-.08).toFixed(2)} // a 6-1 hitter in an average crouch: about 1.52 to 3.43 ft, 23 in tall
 function sideFor(B){const P=fld().pitcher;B.side=B.bats==='S'?(P.throws==='R'?'L':'R'):B.bats;B.sgn=B.side==='R'?-1:1;B.x0=B.sgn*2.75;B.z0=.55;
   zoneOf(B);CAM.tx=B.sgn*.95;CAM.ty=clamp(B.top+.35,3.5,4.4)}
 
@@ -508,7 +540,7 @@ function proj(x,y,z){const d=Math.max(.35,z-CAM.z);return{x:W/2+PAN+F*(x-CAM.x)/
 function resize(){
   const r=cv.getBoundingClientRect();dpr=Math.min(2,window.devicePixelRatio||1);
   W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;cx.setTransform(dpr,0,0,dpr,0,0);
-  F=Math.min(H*.6,W*.6);HY=H*.44; // wide enough to see the whole hitter from the slot
+  F0=F=Math.min(H*.47,W*.53);HY0=HY=H*.42; // wide enough to see the whole hitter from the slot
   const tr=tc.getBoundingClientRect();tc.width=tr.width*dpr;tc.height=tr.height*dpr;tx.setTransform(dpr,0,0,dpr,0,0);
   crowd=null;drawTracker();resizeGL();
 }
@@ -567,17 +599,58 @@ const nrm=v=>{const l=Math.hypot(v.a,v.f,v.y)||1;return J(v.a/l,v.f/l,v.y/l)};
 const cp=p=>JSON.parse(JSON.stringify(p));
 function lerpPose(A,B,t){const o={};for(const k in A)o[k]=LJ(A[k],B[k],t);o.bat=nrm(o.bat);return o}
 function poseStance(B,now){const c=B.crouch,w=B.w,hh=B.hands*c,wg=Math.sin(now/260+B.num)*B.waggle;return{
-  fB:J(0,-w/2,0),fF:J(B.open,w/2,0),kB:J(.32,-w/2+.12,1.6*c),kF:J(.3+B.open*.5,w/2-.12,1.6*c),
-  hB:J(0,-.32,3.0*c),hF:J(0,.32,3.0*c),sB:J(.18,-.55,4.55*c),sF:J(.3,.5,4.6*c),hd:J(.38,.32,5.28*c),
+  fB:J(0,-w/2,0),fF:J(B.open,w/2,0),kB:J(.32,-w/2+.12,1.78*c),kF:J(.3+B.open*.5,w/2-.12,1.78*c),
+  hB:J(0,-.32,3.0*c),hF:J(0,.32,3.0*c),sB:J(.18,-.55,4.45*c),sF:J(.3,.5,4.5*c),hd:J(.38,.32,5.2*c),
   eB:J(-.1,-1.0,hh-.45),eF:J(.5,-.2,hh-.72),hn:J(.28,-.55,hh),bat:J(-.15+wg,-.35*B.lay,1)}}
-function poseLoad(B,now){const p=poseStance(B,now);p.hn=J(p.hn.a-.05,p.hn.f-.3,p.hn.y+.05);p.eB.f-=.25;p.fF=J(B.open*.6,B.w/2-.15,B.kick);p.kF=J(.45,B.w/2-.25,1.6*B.crouch+B.kick*.9);p.hB.f-=.1;p.hF.f-=.1;p.bat=J(-.1,-.55*B.lay-.1,1);return p}
-function poseStride(B,now){const p=poseLoad(B,now),c=B.crouch;p.fF=J(B.open*.4,B.w/2+B.stride,0);p.kF=J(.38,B.w/2+B.stride-.25,1.55*c);p.kB.y-=.08;p.hB=J(0,-.2,2.9*c);p.hF=J(0,.44,2.9*c);p.hn.f-=.1;return p}
+function poseLoad(B,now){const p=poseStance(B,now);p.hn=J(p.hn.a-.05,p.hn.f-.3,p.hn.y+.05);p.eB.f-=.25;p.fF=J(B.open*.6,B.w/2-.15,B.kick);p.kF=J(.45,B.w/2-.25,1.78*B.crouch+B.kick*.9);p.hB.f-=.1;p.hF.f-=.1;p.bat=J(-.1,-.55*B.lay-.1,1);return p}
+function poseStride(B,now){const p=poseLoad(B,now),c=B.crouch;p.fF=J(B.open*.4,B.w/2+B.stride,0);p.kF=J(.38,B.w/2+B.stride-.25,1.78*c);p.hB=J(0,-.2,3.0*c);p.hF=J(0,.44,3.0*c);p.hn.f-=.1;return p}
 function poseContact(B,p0,pz){const c=B.crouch,y=clamp(pz,1.2,4.2),p=cp(p0);
   p.hB=J(.3,-.12,2.85*c);p.hF=J(-.25,.4,2.9*c);p.sB=J(.55,-.15,4.25*c);p.sF=J(-.3,.35,4.35*c);p.hd=J(.35,.3,5.05*c);
   p.hn=J(1.0,.35,y+.62);p.eB=J(.62,-.05,y+.45);p.eF=J(.5,.5,y+.85);p.kB=J(.55,-B.w/2+.2,1.45*c);p.fB=J(.12,-B.w/2,.25);
   p.bat=J(1,.32,-(.12+(3-y)*.28));return p}
 function poseFollow(B,p0){const c=B.crouch,p=cp(p0);
   p.hn=J(.05,.65,4.8*c);p.eB=J(.5,.55,4.4*c);p.eF=J(-.35,.55,4.3*c);p.sB=J(.5,.05,4.35*c);p.sF=J(-.35,.2,4.4*c);p.hd=J(.3,.3,5.1*c);p.bat=J(-.7,-.9,.85);p.fB=J(.25,-B.w/2+.25,.35);return p}
+
+// ---- the swing: hips fire first, shoulders follow (hip-shoulder separation), hands drop into the slot with the bat lagging,
+// the barrel releases late into the ball, then rolls over into a high finish. Elbows come from two-bone IK so the arms never stretch.
+const rotJ=(p,th,c)=>{const ca=Math.cos(th),sa=Math.sin(th),a=p.a-c.a,f=p.f-c.f;return J(c.a+a*ca-f*sa,c.f+a*sa+f*ca,p.y)};
+const subJ=(p,q)=>J(p.a-q.a,p.f-q.f,p.y-q.y),addJ=(p,q)=>J(p.a+q.a,p.f+q.f,p.y+q.y),mulJ=(p,k)=>J(p.a*k,p.f*k,p.y*k),lenJ=p=>Math.hypot(p.a,p.f,p.y);
+const bez=(p0,p1,p2,u)=>J((1-u)*(1-u)*p0.a+2*(1-u)*u*p1.a+u*u*p2.a,(1-u)*(1-u)*p0.f+2*(1-u)*u*p1.f+u*u*p2.f,(1-u)*(1-u)*p0.y+2*(1-u)*u*p1.y+u*u*p2.y);
+const ARM_U=1.0,ARM_F=.95;
+function ikElbow(S,H,pole){const d=subJ(H,S),L=lenJ(d)||1e-3,u=mulJ(d,1/L),dd=Math.min(L,ARM_U+ARM_F-.002),x=(ARM_U*ARM_U-ARM_F*ARM_F+dd*dd)/(2*dd),h=Math.sqrt(Math.max(0,ARM_U*ARM_U-x*x));
+  const pd=pole.a*u.a+pole.f*u.f+pole.y*u.y;let q=J(pole.a-pd*u.a,pole.f-pd*u.f,pole.y-pd*u.y);const ql=lenJ(q)||1;q=mulJ(q,1/ql);
+  return addJ(S,addJ(mulJ(u,x),mulJ(q,h)))}
+function reachFix(H,shoulders){for(let i=0;i<3;i++)for(const S of shoulders){const d=subJ(H,S),L=lenJ(d),R=ARM_U+ARM_F-.03;if(L>R)H=addJ(S,mulJ(d,R/L))}return H}
+function swingTarget(B,cpz,miss){ // where the hands and barrel go to meet this pitch
+  const k=B.h/6.1,c=B.crouch,dirA=-B.sgn,px=cur?cur.cross.x:0,zc=1.25;
+  const ba=(px-B.x0)/(dirA*k),bf=(zc-B.z0)/k,by=(cpz+(miss||0))/k;
+  const phi=clamp(.3+(2.75-ba)*.45,-.25,.95),vy=-(.1+(3.1-by)*.3),hz=Math.sqrt(Math.max(.2,1-vy*vy));
+  const bd=nrm(J(Math.cos(phi)*hz,Math.sin(phi)*hz,vy));
+  return{bd,ball:J(ba,bf,by),hands:J(ba-bd.a*2.15,bf-bd.f*2.15,by-bd.y*2.15)}}
+function poseSwing(B,now,st,s,fol,miss,cpz){ // s: 0 = launch .. 1 = contact; fol: 0..1 follow-through
+  const c=B.crouch,p=cp(st),e=x=>x*x*(3-2*x),T=swingTarget(B,cpz,miss);
+  const sh=e(clamp(s*1.15,0,1)),ss=e(clamp((s-.12)/.88,0,1))**1.25; // hips lead, shoulders follow
+  const thH=sh*.9+fol*.75,thS=ss*1.15+fol*1.55,pc=J(.2,0,0);
+  // lower half: back foot pivots onto the toe, back knee drives in, front leg firms up
+  const lk=Math.max(sh,fol);
+  p.fB=LJ(st.fB,J(st.fB.a+.18,st.fB.f+.12,.22),lk);p.kB=LJ(st.kB,J(.6,st.kB.f+.38,st.kB.y-.2*c),lk);
+  p.kF=LJ(st.kF,J(.12,st.fF.f-.05,1.88*c),sh);
+  p.hB=rotJ(st.hB,thH,J(0,0,0));p.hF=rotJ(st.hF,thH,J(0,0,0));p.hB.f+=.08*sh;p.hF.f+=.08*sh;
+  // upper half turns around the spine; the back shoulder dips under on low pitches
+  const dip=clamp((3.1-T.ball.y)*.12,0,.25)*ss*(1-fol)+.1*ss;
+  p.sB=rotJ(st.sB,thS,pc);p.sB.y-=dip;p.sF=rotJ(st.sF,thS,pc);p.sF.y+=.05*ss;
+  p.hd=rotJ(st.hd,thS*.12+fol*.5,pc);p.hd.y-=.08*ss*(1-fol);
+  // hands: load -> slot (tight to the back shoulder) -> contact -> high finish over the front shoulder
+  const H0=st.hn,H1=J(.5,-.35,st.hn.y-.75),H2=reachFix(T.hands,[p.sB,p.sF]);
+  const u=Math.pow(s,1.35),Hm=J(2*H1.a-.5*(H0.a+H2.a),2*H1.f-.5*(H0.f+H2.f),2*H1.y-.5*(H0.y+H2.y));
+  let H=bez(H0,Hm,H2,u);
+  const D0=st.bat,D1=nrm(J(-.15,-.95,.3)),D2=T.bd;let D=s<.6?nrm(LJ(D0,D1,e(s/.6))):nrm(LJ(D1,D2,Math.pow((s-.6)/.4,1.6)));
+  if(fol>0){const Hf=J(-.1,.45,4.75*c),Hfm=J(H2.a+.5,H2.f+.9,H2.y+.4);H=bez(H2,Hfm,Hf,e(fol));
+    const Df=nrm(J(-.7,-.55,.35)),Dm=nrm(J(-.2,1,.25));D=fol<.45?nrm(LJ(D2,Dm,e(fol/.45))):nrm(LJ(Dm,Df,e((fol-.45)/.55)))}
+  p.hn=reachFix(H,[p.sB,p.sF]);p.bat=D;
+  const poleB=LJ(J(-.3,-.7,-.4),J(-.15,-.45,-1),ss),poleF=fol>0?LJ(J(0,.2,-1),J(-.4,.6,.6),e(fol)):LJ(J(-.1,.3,-1),J(0,.2,-1),ss);
+  p.eB=ikElbow(p.sB,p.hn,poleB);p.eF=ikElbow(p.sF,p.hn,poleF);
+  return p}
 function batterLook(hd,dirA){const L=G.bl,w=blW();const base=[dirA*.28,0,1];if(!w||L.kind==='gloves')return base;
   const tc=[CAM.x-hd[0],0,CAM.z-hd[2]],n=Math.hypot(tc[0],tc[2])||1;return[lerp(base[0],tc[0]/n,w),0,lerp(base[2],tc[2]/n,w)]}
 function blW(){const L=G&&G.bl;if(!L||L.B!==G.batter||state==='flight')return 0;let w=clamp((clock-L.t0-250)/380,0,1)*clamp((L.t0+L.dur-clock)/380,0,1);
@@ -595,11 +668,14 @@ function batterPose0(now){
   const fl=(now-rel)/1000/cur.Tc,act=cur.act;
   const st=fl<.55?lerpPose(poseLoad(B,now),poseStride(B,now),ease(fl/.55)):poseStride(B,now);
   if(fl<.55)return st;
-  if(act.kind==='whiff'||act.kind==='tip'||act.kind==='foul'||act.kind==='play'){const con=poseContact(B,st,cur.pz);
-    if(fl<1)return lerpPose(st,con,ease(clamp((fl-.62)/.38,0,1)));
-    return lerpPose(con,poseFollow(B,con),ease(clamp((now-rel-cur.Tc*1000)/260,0,1)))}
-  if(act.check){const con=lerpPose(st,poseContact(B,st,cur.pz),.38);
-    if(fl<1)return lerpPose(st,con,ease(clamp((fl-.65)/.3,0,1)));return lerpPose(con,st,clamp((now-rel-cur.Tc*1000)/400,0,1))}
+  if(act.kind==='whiff'||act.kind==='tip'||act.kind==='foul'||act.kind==='play'){
+    const miss=act.kind==='whiff'?(act.under??((cur.num||cur.release)%2?.32:-.28)):act.kind==='foul'?.07:act.kind==='tip'?.05:0;
+    const sw=s=>poseSwing(B,now,st,s,0,miss,cur.pz);
+    if(fl<1){const s=clamp((fl-.6)/.4,0,1);return s<=0?st:lerpPose(st,sw(s),Math.min(1,s*8))}
+    return poseSwing(B,now,st,1,clamp((now-rel-cur.Tc*1000)/330,0,1),miss,cur.pz)}
+  if(act.check){const sw=s=>poseSwing(B,now,st,s,0,.2,cur.pz); // he starts the swing and holds up: a check swing
+    if(fl<1){const s=.42*ease(clamp((fl-.62)/.33,0,1));return s<=0?st:lerpPose(st,sw(s),Math.min(1,s*8))}
+    return lerpPose(sw(.42),st,ease(clamp((now-rel-cur.Tc*1000)/450,0,1)))}
   if(act.kind==='hbp'&&fl>.75){const p=cp(st);p.hd.a-=.5;p.sB.a-=.4;p.sF.a-=.4;p.hn.a-=.5;return p}
   return lerpPose(st,poseStance(B,now),clamp((now-rel-cur.Tc*1000-500)/600,0,1));
 }
@@ -840,22 +916,22 @@ function mkFF(o){const hp=o.role==='HP',side=hp?(o.side||1):o.role==='1B'?1:-1,P
     const who=dT<30?'C':Math.random()<.5?'P':cor,from=SPOT[who],dir=vn(vsub(touch,from)),stand=vsub(touch,vmul(dir,1.6)),glove={x:touch.x,y:.25,z:touch.z};
     play.fielders.push({pos:who,way:[{t:0,p:from},{t:Math.max(.5,tC-.15),p:stand}],tag:{glove,tagPt:glove},catchAt:tC,lead:.14});
     if(who!=='C')play.fielders.push({pos:'C',way:[{t:0,p:SPOT.C},{t:.9,p:P(9,5)}]}); // the catcher pops out in front of the plate, out of your way
-    Object.assign(play,{title:'Slow roller up the line',tC,tOut:tC,end:tC+1.1,focus:touch});
+    Object.assign(play,{title:'Slow roller up the line',tC,tOut:tC,end:tC+1.5,focus:touch});
     const me=P(-5.5,0);play.cam={s:umpStart('HP'),ideal:me,startT:.15,look:touch};
     play.frame={c:{x:touch.x,y:.4,z:touch.z},pts:[{x:touch.x,y:.2,z:touch.z},{...P(dT-4,0),y:.1},{...P(dT+4,0),y:.1},{x:stand.x,y:2.5,z:stand.z}]}}
   else if(Math.random()<.6){ // hard grounder past the bag: judged as it passes the bag
-    const tb=87/rnd(100,124),s0=crit+rnd(-1.2,5.5),kick=(Math.random()<.5?-1:1)*rnd(2,8),dE=rnd(150,175),tE=tb+(dE-90)/rnd(68,82);
+    const tb=87/rnd(100,124),s0=crit+rnd(-1.2,5.5),kick=(Math.random()<.5?-1:1)*rnd(2,8),dE=rnd(175,205),tE=tb+(dE-90)/rnd(48,58);
     play.segs.push({roll:true,t0:0,t1:tb,a:P(3,s0),b:P(90,crit),hops:3,hh:2.2},{roll:true,t0:tb,t1:tE,a:P(90,crit),b:P(dE,crit+kick),hops:2,hh:.8});
     play.fielders.push({pos:cor,way:[{t:0,p:SPOT[cor]},{t:tb-.05,p:P(83,3.2)}]},{pos:of,way:[{t:.3,p:SPOT[of]},{t:tE+.6,p:P(dE+6,crit+kick+4)}]});
     const atB=ballAt(play.segs,tb),pre=ballAt(play.segs,tb-.12),post=ballAt(play.segs,tb+.14);
-    Object.assign(play,{title:'Ground ball down the line',tC:tb,tOut:tb,end:tb+1.7,focus:P(90,0)});
+    Object.assign(play,{title:'Ground ball down the line',tC:tb,tOut:tb,end:tb+2.6,focus:P(90,0)});
     play.cam={s:P(111,-3.4),ideal:P(107,-.3),startT:0};
     play.frame={c:{x:atB.x,y:.35,z:atB.z},pts:[{x:atB.x,y:.2,z:atB.z},{x:pre.x,y:pre.y,z:pre.z},{x:post.x,y:post.y,z:post.z},{x:bag.x,y:.3,z:bag.z}]}}
   else{ // line drive that lands beyond the bag: judged where it first lands
     const dl=rnd(125,215),tl=dl/rnd(112,138),land=P(dl,crit),kick=(Math.random()<.5?-1:1)*rnd(3,10),dE=dl+rnd(45,70),tE=tl+(dE-dl)/rnd(55,70);
     play.segs.push({fly:true,t0:0,t1:tl,a:{...P(3,crit+rnd(-4,6)),y:3.2},b:{x:land.x,y:.12,z:land.z},apex:rnd(6,16)},{roll:true,t0:tl,t1:tE,a:land,b:P(dE,crit+kick),hops:2,hh:2.4});
     play.fielders.push({pos:of,way:[{t:.25,p:SPOT[of]},{t:tE+.4,p:P(dE-4,crit+kick+5)}]},{pos:cor,way:[{t:0,p:SPOT[cor]},{t:.5,p:P(92,4)}],up:true});
-    Object.assign(play,{title:'Line drive down the line',tC:tl,tOut:tl,end:tl+1.6,focus:land});
+    Object.assign(play,{title:'Line drive down the line',tC:tl,tOut:tl,end:tl+2.4,focus:land});
     play.cam={s:P(110,-3.4),ideal:P(114,-.3),startT:.1,look:land};
     play.frame={c:{x:land.x,y:.3,z:land.z},pts:[{x:land.x,y:.2,z:land.z},{...P(dl-5,0),y:.1},{...P(dl+5,0),y:.1},{x:land.x,y:2.5,z:land.z}]}}
   return play}
@@ -1017,13 +1093,16 @@ function startPlay(play,apply){
   G.play=play;G.playApply=apply;play.t0=clock;C3.yaw0=undefined;state='play';setButtons(false);lower(null);board('');
   const ifly=play.kind==='ifly';
   const ffp=play.kind==='ff';
-  $('bBall').innerHTML=ifly?'No call<kbd>B or ←</kbd>':ffp?'Foul<kbd>B or ←</kbd>':'Safe<kbd>B or ←</kbd>';$('bStrike').innerHTML=ifly?'Infield fly!<kbd>S or →</kbd>':ffp?'Fair<kbd>S or →</kbd>':'Out<kbd>S or →</kbd>';
+  $('bBall').innerHTML=ifly?'No call<kbd>B or ←</kbd>':ffp?'Foul<kbd>B or ←</kbd>':'Safe<kbd>B or ←</kbd>';$('bStrike').innerHTML=ifly?'Infield fly!<kbd>S or →</kbd>':ffp?'Fair<kbd>no call: let it play</kbd>':'Out<kbd>S or →</kbd>';
   flash(`${esc(play.title)}<small>${ROLE_N[G.role]} umpire</small>`,'#f3f1ea',900);
+  if(ffp){setTimeout(()=>{if(G&&G.play===play&&state==='play'){setButtons(true);$('bStrike').disabled=true;state='pcall'}},(play.tC+.1)*1000); // call foul any time once it's past the bag, landed or touched
+    setTimeout(()=>{if(G&&G.play===play&&state==='pcall')baseCall(true)},play.end*1000);return} // no call: it's fair and the play is over
   if(ifly){setTimeout(()=>{if(G&&G.play===play&&state==='play'){setButtons(true);state='pcall'}},300);setTimeout(()=>{if(G&&G.play===play&&state==='pcall')baseCall(false)},(play.hang+.25)*1000)}
   else setTimeout(()=>{if(G&&G.play===play){setButtons(true);state='pcall'}},Math.min(play.end-.4,Math.max(play.tOut,play.run&&play.run.contact<1e8?play.run.contact:0))*1000+120);
 }
 function baseCall(outCall){
   const PL=G.play;if(!PL||state!=='pcall')return;setButtons(false);state='presult';
+  if(PL.kind==='ff'&&!outCall)PL.dead=(clock-PL.t0)/1000; // foul: dead ball, everything stops
   const FF=PL.kind==='ff',truth=PL.kind==='ifly'?PL.truthIF:FF?PL.truthFair:PL.truthOut,right=outCall===truth;
   const S0=snap(),A=PL.apply2?PL.apply2(S0,outCall):S0,Cr=PL.apply2?PL.apply2(snap(),truth):S0;
   const rec={base:true,kind:PL.kind,title:PL.title,called:outCall,truth,right,delta:PL.delta||0,inn:`${G.top?'Top':'Bot'} ${G.inn}`,battingHome:!G.top,
@@ -1033,7 +1112,7 @@ function baseCall(outCall){
   {const log=$('log');if(log.querySelector('.note')&&log.children.length===1)log.innerHTML='';const li=document.createElement('li');
    const said=PL.kind==='ifly'?(outCall?'Infield fly':'No call'):FF?(outCall?'Fair':'Foul'):(outCall?'Out':'Safe');
    li.innerHTML=`<span>${esc(PL.title)} · ${said}</span>${G.hard?'<span class="note">called</span>':`<span class="${right?'ok':'no'}">${right?'✓':'✗ '+(PL.kind==='ifly'?(truth?'was an infield fly':'not an infield fly'):FF?(truth?'was fair':'was foul'):(truth?'was out':'was safe'))}</span>`}`;log.prepend(li)}
-  const word=PL.kind==='ifly'?(outCall?'Infield fly, batter is out!':'No call'):FF?(outCall?'Fair ball':'Foul ball!'):(outCall?'He\'s out!':'Safe!');
+  const word=PL.kind==='ifly'?(outCall?'Infield fly, batter is out!':'No call'):FF?(outCall?'Fair ball, play on':'Foul ball!'):(outCall?'He\'s out!':'Safe!');
   if(FF){if(!outCall)voice('Foul ball!')}else if(PL.kind!=='ifly')voice(outCall?'Out!':'Safe!');
   const hurtsHome=PL.kind==='ifly'?false:FF?(outCall!==rec.battingHome):(outCall===rec.battingHome);
   let cue='';if(hurtsHome&&Math.random()<(right?.3:.7)){groan();cue='The crowd boos.'}else if(!hurtsHome&&PL.kind!=='ifly'&&Math.random()<.5){cheer();cue='The crowd roars.'}
@@ -1118,7 +1197,7 @@ function simPA(){
     else if(a.res==='hit'){bat().H++;B.today.h++;if(a.bases===4)B.today.hr++;hit(a.bases);msg=['','singles','doubles','triples','homers'][a.bases]}
     else{G.outs++;if(a.type==='FB'&&b[2]&&G.outs<3&&Math.random()<.6){score(1);b[2]=null;msg='sacrifice fly'}else msg=a.type==='LD'?'lines out':'flies out'}}
   board(who+msg);simNext(true)}
-const press=v=>state==='pcall'?baseCall(v):call(v);
+const press=v=>state==='pcall'?(G.play&&G.play.kind==='ff'&&v?null:baseCall(v)):call(v);
 
 // ================= 3D renderer (Three.js). The 2D canvas stays on top for overlays; without WebGL the 2D look is the fallback =================
 let GL=null;
@@ -1381,11 +1460,18 @@ function glBatter(now){const B=G.batter,team=bat(),p=batterPose(now),dirA=-B.sgn
   // back side = catcher side
   glBody({hipL:q.hB,hipR:q.hF,kL:q.kB,kR:q.kF,fL:q.fB,fR:q.fF,shL:q.sB,shR:q.sF,eL:q.eB,eR:q.eF,hL:q.hn,hR:q.hn,hd:q.hd},
     {uni:home?'#f1efe8':'#a7acb2',pants:home?'#f7f5ee':'#b9bec4',cap:team.c1,skin:B.skin,k:1,face:[dirA,0,0],hface:batterLook(q.hd,dirA),helmet:[0,0,1],bat:[hnd,tip],sleeve:team.c1,sock:team.c1,lk:lookOf(B),pk:(home?'h|':'r|')+team.c1+'|'+lookOf(B).dirt.toFixed(1),wbC:B.num%4===0?team.c1:'#f2f1ec',
-     jt:(home?'h|':'r|')+team.c1+'|'+B.num+'|'+(home?team.name:team.city).toUpperCase()+'|'+((B.top-B.belt)/(B.shoulder-.14*k-B.belt)).toFixed(3),gloves:B.num%2?'#151515':team.c1,lm:{crease:home?'#a9a69c':'#7d8288',bf:(B.belt-3*B.crouch*k)/(B.shoulder-3*B.crouch*k),hol:1.6*B.crouch*k-B.bot,socks:B.num%3===0}})}
+     jt:(home?'h|':'r|')+team.c1+'|'+B.num+'|'+(home?team.name:team.city).toUpperCase()+'|'+((B.top-B.belt)/(B.shoulder-.14*k-B.belt)).toFixed(3),gloves:B.num%2?'#151515':team.c1,lm:{crease:home?'#a9a69c':'#7d8288',bf:(B.belt-3*B.crouch*k)/(B.shoulder-3*B.crouch*k),hol:1.78*B.crouch*k-B.bot,socks:B.num%3===0}})}
 function pitcherJoints(now){const P=fld().pitcher,m=P.throws==='R'?1:-1;
   let t=0;if(cur&&state!=='between')t=(now-(cur.release-1250))/1000;t=clamp(t,0,1.65);
   let i=0;while(i<PK.length-2&&t>PK[i+1].t)i++;const A=PK[i],B=PK[i+1],u=ease(clamp((t-A.t)/(B.t-A.t),0,1));
-  const L=k=>Array.isArray(A[k])?[lerp(A[k][0],B[k][0],u),lerp(A[k][1],B[k][1],u),lerp(A[k][2],B[k][2],u)]:lerp(A[k],B[k],u);
+  const L0=k=>Array.isArray(A[k])?[lerp(A[k][0],B[k][0],u),lerp(A[k][1],B[k][1],u),lerp(A[k][2],B[k][2],u)]:lerp(A[k],B[k],u);
+  const D=P.dl||deliveryOf(P).dl,P0=PK[0],lift=clamp(1-Math.abs(t-.6)/.45,0,1),fwd=clamp((t-.7)/.35,0,1),arm=clamp(1-Math.abs(t-1.15)/.3,0,1);
+  const L=k=>{const v=L0(k);if(!Array.isArray(v))return v;const o=v.slice();
+    if(k==='fF'||k==='kF'){o[1]=P0[k][1]+(v[1]-P0[k][1])*(lift>0?lerp(1,D.kick,lift):1);o[2]=v[2]*lerp(1,D.stride,fwd)} // leg lift height, stride length
+    if((k==='hT'||k==='hG')&&t<.85)o[1]+=D.set*clamp(1-t/.85,0,1); // where he sets his hands
+    if(k==='hT'){o[0]-=D.slot*.7*arm;o[1]-=D.slot*.9*arm} // arm slot: the throwing hand comes around lower and wider
+    if(k==='sh'||k==='hd'){o[1]-=D.slot*.28*arm;o[0]+=D.slot*.22*arm} // sidearmers lean over the glove side
+    return o};
   const W=v=>[m*v[0],.8+v[1],60.5+v[2]],tw=L('tw'),sh=L('sh'),hp=L('hp'),c=Math.cos(tw),s=Math.sin(tw);
   const hw=L('hw'),hc=Math.cos(hw),hs=Math.sin(hw);
   const sT=[sh[0]-.62*c,sh[1],sh[2]+.62*s],sG=[sh[0]+.62*c,sh[1],sh[2]-.62*s],hT0=[hp[0]-.38*hc,hp[1],hp[2]+.38*hs],hG0=[hp[0]+.38*hc,hp[1],hp[2]-.38*hs];
@@ -1411,6 +1497,14 @@ const FPS={n:0,t0:0,ms:0,worst:0,last:0};
 function fpsTick(real){if(!opts.fps)return;const d=real-FPS.last;FPS.last=real;FPS.n++;if(d<500)FPS.worst=Math.max(FPS.worst,d);
   if(real-FPS.t0>=500){const f=FPS.n*1000/(real-FPS.t0);$('fps').textContent=`${Math.round(f)} FPS · ${FPS.worst.toFixed(0)} ms max`;FPS.n=0;FPS.t0=real;FPS.worst=0}}
 function showFps(){$('fps').hidden=!opts.fps;FPS.n=0;FPS.t0=performance.now();FPS.worst=0}
+function drawZone3(top,bot){ // the strike zone as the rulebook has it: home plate, extruded from the hollow to the top of the zone
+  const P=y=>PLATE.map(([x,z])=>proj(x,y,z)),T=P(top),Bt=P(bot);
+  const face=(pts,a)=>{cx.fillStyle=`rgba(255,255,255,${a})`;cx.beginPath();pts.forEach((q,i)=>i?cx.lineTo(q.x,q.y):cx.moveTo(q.x,q.y));cx.closePath();cx.fill()};
+  for(let i=0,j=4;i<5;j=i++)face([T[j],T[i],Bt[i],Bt[j]],.045);face(T,.06);face(Bt,.06);
+  cx.strokeStyle='#ffffffd9';cx.lineWidth=1.6;cx.setLineDash([6,4]);
+  for(const R of [T,Bt]){cx.beginPath();R.forEach((q,i)=>i?cx.lineTo(q.x,q.y):cx.moveTo(q.x,q.y));cx.closePath();cx.stroke()}
+  cx.beginPath();for(let i=0;i<5;i++){cx.moveTo(T[i].x,T[i].y);cx.lineTo(Bt[i].x,Bt[i].y)}cx.stroke();cx.setLineDash([])}
+function revPath(c){const a=c.tFront!=null?c:null;if(!a)return null;const out=[],t0=a.tFront-.03,t1=Math.min(a.tCatch,a.tBack+.025);for(let i=0;i<=14;i++)out.push(pos(a,t0+(t1-t0)*i/14));return out}
 function frame(real){
   requestAnimationFrame(frame);fpsTick(real);
   if(!paused)clock+=Math.min(real-lastReal,50)*(G&&state==='resolve'?1.9:1);lastReal=real;const now=clock;if(!paused)runTasks();
@@ -1418,17 +1512,20 @@ function frame(real){
   CAM.x+=(CAM.tx-CAM.x)*.08;if(CAM.ty)CAM.y+=(CAM.ty-CAM.y)*.06;
   {const amp=career.up.camp?.008:.028;CAM.bob=(G&&state==='flight')?amp*(Math.sin(now/83)+.6*Math.sin(now/31)):CAM.bob*.85}if(G&&G.daze&&G.role==='HP'){CAM.bob+=G.daze*.07*Math.sin(now/290)+G.daze*.03*Math.sin(now/137);
     if(state==='flight'&&cur){const e=(now-cur.release)/1000;if(e>cur.tCatch-.14&&e<cur.tCatch+.1)CAM.bob-=.16*G.daze*Math.sin((e-cur.tCatch+.14)/.24*Math.PI)}}
+  {const zp=G&&G.prep&&G.role==='HP'&&clock>=G.prep.t0-200&&clock<G.prep.t0+G.prep.dur;ZM+=((zp?1.6:1)-ZM)*.12;F=F0*ZM;HY=HY0+(ZM-1)*H*.12} // replays push in on the zone
   PAN=F*CAM.x/(.7-CAM.z);
   cx.clearRect(0,0,W,H);glBegin();
   if(G&&!G.over&&(G.play||G.role!=='HP')){
-    if(G.play){const PL=G.play;let t;if(state==='replay'&&G.replay){const R=G.replay,u=clamp((clock-R.t0)/2300,0,1);t=R.from+(R.to-R.from)*u}else t=Math.min((clock-PL.t0)/1000,PL.end);drawPlay(t);
+    if(G.play){const PL=G.play;let t;if(state==='replay'&&G.replay){const R=G.replay,u=clamp((clock-R.t0)/2300,0,1);t=R.from+(R.to-R.from)*u}else t=Math.min((clock-PL.t0)/1000,PL.end,PL.dead??1e9);drawPlay(t);
       if(state==='replay'){cx.fillStyle='#54a0ff';cx.font='700 20px Oswald,sans-serif';cx.textAlign='left';cx.fillText('REPLAY · SLOW MOTION',18,H-22)}}
     else drawIdle3(now);
     if(GL){glCamBase();glRender()}
     const v=cx.createRadialGradient(W/2,H*.5,Math.min(W,H)*.45,W/2,H*.5,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.4)');cx.fillStyle=v;cx.fillRect(0,0,W,H);return}
   if(!GL)drawStadium();
   if(!G){if(GL){glCamPlate();glRender()}return}
-  if(GL){glMinis();glPitcher(now)}else{drawFielders();drawPitcher(now)}
+  // slow-motion replay of a close call (Easy only, after you've called it)
+  const prep=G.prep&&G.role==='HP'&&cur&&clock>=G.prep.t0&&clock<G.prep.t0+G.prep.dur?G.prep:null,pe=prep?lerp(prep.from,prep.to,ease(clamp((clock-prep.t0)/prep.dur,0,1))):0,vnow=prep?cur.release+pe*1000:now;
+  if(GL){glMinis();glPitcher(vnow)}else{drawFielders();drawPitcher(vnow)}
   let ballNow=null,inMitt=false;
   if(cur&&now>=cur.release&&state!=='between'){
     const e=(now-cur.release)/1000;
@@ -1442,11 +1539,12 @@ function frame(real){
       else if(e>=cur.tCatch){pop();if(k==='take'){state='call';setButtons(true)}else{state='resolve';setTimeout(resolveAuto,250)}}
     }
   }
+  if(prep){ballNow=pe<cur.tCatch?pos(cur,pe):null;inMitt=!ballNow}
   const front=ballNow&&ballNow.z<G.batter.z0;
-  const flying=ballNow&&!cur.bb,el=cur?(now-cur.release)/1000:0;
+  const flying=ballNow&&!cur.bb,el=prep?pe:cur?(now-cur.release)/1000:0;
   if(GL){
-    if(ballNow)glBall(ballNow,flying?[1,2,3,4,5].map(i=>pos(cur,Math.max(0,el-i*.007))):null,null,flying?{key:cur.key,hand:cur.hand}:0);
-    glBatter(now);glCatcher(now);glCamPlate();glRender();
+    if(ballNow)glBall(ballNow,flying?[1,2,3,4,5].map(i=>pos(cur,Math.max(0,el-i*(prep?.012:.007)))):null,null,flying?{key:cur.key,hand:cur.hand}:0);
+    glBatter(vnow);glCatcher(vnow);glCamPlate();glRender();
   }else{
   if(ballNow&&!front)flying?drawFlight(el):drawBall(ballNow,0,true);
   drawBatter(now);
@@ -1456,11 +1554,12 @@ function frame(real){
   }
   {const v=cx.createRadialGradient(W/2,H*.5,Math.min(W,H)*.45,W/2,H*.5,Math.max(W,H)*.75);v.addColorStop(0,'rgba(0,0,0,0)');v.addColorStop(1,'rgba(0,0,0,.45)');cx.fillStyle=v;cx.fillRect(0,0,W,H)}
   if(G&&G.daze>.04&&G.role==='HP'){const k=G.daze*(.75+.25*Math.sin(now/180)),v=cx.createRadialGradient(W/2,H*.5,Math.min(W,H)*.25,W/2,H*.5,Math.max(W,H)*.7);v.addColorStop(0,'rgba(40,0,0,0)');v.addColorStop(1,`rgba(70,8,8,${(.55*k).toFixed(3)})`);cx.fillStyle=v;cx.fillRect(0,0,W,H)}
+  if(prep){cx.font='700 18px Oswald,sans-serif';cx.textAlign='center';const tw=cx.measureText('REPLAY · SLOW MOTION').width+24;const ly=Math.max(62,H*.12);cx.fillStyle='#0b1119d9';cx.fillRect(W/2-tw/2,ly,tw,30);cx.fillStyle='#54a0ff';cx.fillText('REPLAY · SLOW MOTION',W/2,ly+21)}
   if(G&&G.rev&&!G.hard&&G.role==='HP'&&clock-G.rev.t<3200&&!(cur&&cur.release>G.rev.t&&clock>cur.release-450)){ // Easy, after the call only: the zone and where it actually crossed
-    const R=G.rev,fade=clamp((3200-(clock-R.t))/400,0,1),a=proj(-HALF_W,R.top,.7),c=proj(HALF_W,R.bot,.7),col=R.right?'#5fe39a':'#ff6b6b';
-    cx.globalAlpha=fade;cx.fillStyle='rgba(255,255,255,.07)';cx.fillRect(a.x,a.y,c.x-a.x,c.y-a.y);
-    cx.strokeStyle='#ffffffe6';cx.lineWidth=2;cx.setLineDash([7,5]);cx.strokeRect(a.x,a.y,c.x-a.x,c.y-a.y);cx.setLineDash([]);
-    const q=proj(R.x,R.y,.7),rr=Math.max(5,BALL_R*q.s+2);cx.fillStyle=col;cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.arc(q.x,q.y,rr,0,6.3);cx.fill();cx.stroke();
+    const R=G.rev,fade=clamp((3200-(clock-R.t))/400,0,1),col=R.right?'#5fe39a':'#ff6b6b';
+    cx.globalAlpha=fade;drawZone3(R.top,R.bot);
+    if(R.path){cx.strokeStyle=col;cx.lineWidth=2;cx.setLineDash([2,4]);cx.beginPath();R.path.forEach((p,i)=>{const q=proj(p.x,p.y,p.z);i?cx.lineTo(q.x,q.y):cx.moveTo(q.x,q.y)});cx.stroke();cx.setLineDash([])}
+    const nq=R.near||{x:R.x,y:R.y,z:.7},q=proj(nq.x,nq.y,nq.z),rr=Math.max(5,BALL_R*q.s+2);cx.fillStyle=col;cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.arc(q.x,q.y,rr,0,6.3);cx.fill();cx.stroke();
     const txt=`${R.right?'✓':'✗'} ${R.inZone?'Strike':'Ball'} · ${R.inches.toFixed(1)} in ${R.inZone?'inside':'off'}`;cx.font='700 14px Inter,sans-serif';const tw=cx.measureText(txt).width+16,tx=q.x+rr+tw+14<W?q.x+rr+8:q.x-rr-8-tw,ty=clamp(q.y-12,8,H-32);
     cx.fillStyle='rgba(10,20,16,.82)';cx.fillRect(tx,ty,tw,24);cx.fillStyle=col;cx.textAlign='left';cx.textBaseline='middle';cx.fillText(txt,tx+8,ty+12);cx.globalAlpha=1;cx.textBaseline='alphabetic';
   }
@@ -1531,7 +1630,7 @@ function call(isStrike){
   if(state!=='call')return;
   setButtons(false);const B=G.batter,P=fld().pitcher;P.pc++;G.pitches++;
   const right=isStrike===cur.inZone,inches=Math.abs(cur.miss)*12;cur.right=right;
-  const rec={px:cur.cross.x,pz:cur.cross.y,bot:B.bot,top:B.top,right,called:isStrike,inZone:cur.inZone,inches,
+  const rec={px:(cur.near||cur.cross).x,pz:(cur.near||cur.cross).y,bot:B.bot,top:B.top,right,called:isStrike,inZone:cur.inZone,inches,
     count:`${G.b}-${G.s}`,inn:`${G.top?'Top':'Bot'} ${G.inn}`,batter:B.name,type:cur.type,mph:cur.mph,battingHome:!G.top};
   impactOf(rec);G.calls.push(rec);maybeArgue(rec);G.lastRec=rec;
   { // body language: a hitter who hates the call steps out and stares; others just fix their gloves
@@ -1546,7 +1645,8 @@ function call(isStrike){
   if(G.hard)flash(`${head}${extra?`<small>${extra}</small>`:''}`,'#f3f1ea',1500);
   else flash(`${head}<small class="res" style="color:${right?'#5fe39a':'#ff7b7b'}">${tag} · ${sub}</small>${extra?`<small>${extra}</small>`:''}`,'#f3f1ea',1700);
   if(isStrike&&G.s===2)punchout();
-  cur.revealed=!G.hard;if(!G.hard)G.rev={x:cur.cross.x,y:cur.cross.y,top:B.top,bot:B.bot,right,inZone:cur.inZone,inches,t:clock};state='result';logPitch(cur,rec);
+  cur.revealed=!G.hard;G.prep=null;if(!G.hard)G.rev={x:cur.cross.x,y:cur.cross.y,near:cur.near,path:revPath(cur),top:B.top,bot:B.bot,right,inZone:cur.inZone,inches,t:clock};state='result';logPitch(cur,rec);
+  if(!G.hard&&Math.abs(cur.miss)*12<1.8){G.prep={t0:clock+300,dur:2000,from:Math.max(0,cur.tCatch-.34),to:cur.tCatch+.05};G.rev.t=clock+2300} // close one: the broadcast shows it again in slow motion
   commit(isStrike,rec,true);
   // review systems the umpire lobbied for
   if(G.umpRev>0){const rb=$('bRev');rb.hidden=false;rb.disabled=false;clearTimeout(rb.t);rb.t=setTimeout(()=>{rb.hidden=true},1500)}
@@ -1570,7 +1670,7 @@ function review(rec,team,who){
   clearTimeout(G.timer);G.reviewing=true;$('bRev').hidden=true;
   if(team)G.teamCh[team.abbr]=(G.teamCh[team.abbr]??2);
   flash(team?`ABS challenge<small>${esc(who)} taps his helmet · ${esc(team.abbr)} challenges</small>`:'Umpire review<small>You ask for a look</small>','#54a0ff',1300);
-  setTimeout(()=>{if(cur){cur.revealed=true;const B=G.batter;G.rev={x:cur.cross.x,y:cur.cross.y,top:B.top,bot:B.bot,right:cur.right,inZone:cur.inZone,inches:Math.abs(cur.miss)*12,t:clock}}state='result'},700);
+  setTimeout(()=>{if(cur){cur.revealed=true;const B=G.batter;G.rev={x:cur.cross.x,y:cur.cross.y,near:cur.near,path:revPath(cur),top:B.top,bot:B.bot,right:cur.right,inZone:cur.inZone,inches:Math.abs(cur.miss)*12,t:clock}}state='result'},700);
   setTimeout(()=>{
     G.reviewing=false;if(!G)return;
     if(rec.right){if(team)G.teamCh[team.abbr]--;flash('Call stands','#f3f1ea',1100);later(G.timerFn,1300);return}
@@ -1604,7 +1704,7 @@ function skipAhead(){ // tap or Space: jump the game clock to the next thing tha
   if(state==='flight')return false;
   let t=Infinity;const g=G.timer&&tasks.get(G.timer);if(g)t=g.t;else for(const k of tasks.values())if(k.t>clock&&k.t<t)t=k.t;
   if(t<Infinity&&t>clock){clock=t;runTasks();return true}return false}
-function later(fn,ms){G.timerFn=fn;clearTimeout(G.timer);G.timer=setTimeout(fn,ms*QK)}
+function later(fn,ms){if(G&&G.prep&&clock<G.prep.t0+G.prep.dur)ms+=G.prep.t0+G.prep.dur-clock;G.timerFn=fn;clearTimeout(G.timer);G.timer=setTimeout(fn,ms*QK)}
 function afterPitch(ms){if(G&&!G.hard&&cur&&cur.revealed)ms+=900;if(G&&G.bl&&G.bl.B===G.batter&&G.bl.kind!=='gloves')ms+=900;board(`${cur.mph.toFixed(1)} mph ${cur.type}`);renderSB();renderAB();drawTracker();later(nextPitch,ms)}
 function advanceForced(){const b=G.bases;if(b[0]){if(b[1]){if(b[2])score(1);b[2]=b[1]}b[1]=b[0]}b[0]=G.batter}
 function hit(n){const b=G.bases;let runs=0;for(let i=2;i>=0;i--)if(b[i]){const extra=(n===1&&i===1&&Math.random()<.6)?1:0;if(i+n+extra>=3)runs++;else b[i+n+extra]=b[i];b[i]=null}
@@ -1629,25 +1729,27 @@ function renderSB(){
   const dots=(n,m,c)=>Array.from({length:m},(_,i)=>`<i class="${i<n?'on '+c:''}"></i>`).join('');
   const allC=G.calls.concat(G.bcalls||[]),acc=allC.length?(allC.filter(c=>c.right).length/allC.length*100).toFixed(1)+'%':'—';
   const base=(on,x,y)=>`<rect x="${x}" y="${y}" width="7" height="7" transform="rotate(45 ${x+3.5} ${y+3.5})" fill="${on?'#ffd24a':'none'}" stroke="#a9c2b3" stroke-width="1.4"/>`;
-  $('sb').innerHTML=`<div><table><tr><td>${G.away.abbr}</td><td><b>${G.away.R}</b></td></tr><tr><td>${G.home.abbr}</td><td><b>${G.home.R}</b></td></tr></table></div>
-  <div><b>${G.top?'▲':'▼'} ${G.inn}</b><svg width="30" height="24" aria-hidden="true">${base(G.bases[1],11.5,2)}${base(G.bases[0],20,10.5)}${base(G.bases[2],3,10.5)}</svg></div>
-  <div class="dots"><b>${G.b}-${G.s}</b> <span class="lab">Out</span>${dots(G.outs,2,'o')}</div>
-  <div><span class="lab">P</span><b>${fld().pitcher.pc}</b></div>
-  <div><span class="lab">Win prob</span><b>${G.home.abbr} ${Math.round(wpHome(snap())*100)}%</b></div>
-  <div><span class="lab">Fans</span><b style="color:${G.fans>=60?'#7fe0a6':G.fans>=35?'#ffd24a':'#ff8a8a'}">${Math.round(G.fans)}</b></div>
-  ${G.hard?'':`<div><span class="lab">Accuracy</span><b>${acc}</b></div>`}`;
+  const tm=(t,batting)=>`<div class="tm${batting?' bat':''}"><i style="background:${t.c1}"></i>${esc(t.abbr)}<b>${t.R}</b></div>`;
+  // a broadcast score bug: score, inning, runners, outs and count in one strip
+  $('sb').innerHTML=`<div class="bug" aria-label="Score"><span><div class="tms">${tm(G.away,G.top)}${tm(G.home,!G.top)}</div></span>
+  <span class="inn">${G.top?'▲':'▼'}<br>${G.inn}</span><span><svg width="30" height="24" aria-hidden="true">${base(G.bases[1],11.5,2)}${base(G.bases[0],20,10.5)}${base(G.bases[2],3,10.5)}</svg></span>
+  <span class="cnt">${G.b}-${G.s}</span><span class="outs" aria-label="${G.outs} out">${[0,1].map(i=>`<i class="${i<G.outs?'on':''}"></i>`).join('')}</span></div>
+  <div class="mini"><span class="lab">P</span><b>${fld().pitcher.pc}</b></div>
+  <div class="mini"><span class="lab">Win prob</span><b>${G.home.abbr} ${Math.round(wpHome(snap())*100)}%</b></div>
+  <div class="mini"><span class="lab">Fans</span><b style="color:${G.fans>=60?'#7fe0a6':G.fans>=35?'#ffd24a':'#ff8a8a'}">${Math.round(G.fans)}</b></div>
+  ${G.hard?'':`<div class="mini"><span class="lab">Accuracy</span><b>${acc}</b></div>`}`;
 }
 function renderAB(){
   if(!G)return;const B=G.batter,P=fld().pitcher,t=B.today;
   $('abCard').innerHTML=`<h3>At bat · ${esc(bat().abbr)}</h3><b>#${B.num} ${esc(B.name)}</b>
-  <div class="meta">${B.pos} · ${Math.floor(B.h)}'${Math.round((B.h%1)*12)}", ${lookOf(B).bulk&&B.wt} lb · Bats ${B.bats==='S'?'switch (as '+B.side+'HB)':B.bats}</div>
+  <div class="meta">${B.pos} · ${Math.floor(B.h)}'${Math.round((B.h%1)*12)}", ${lookOf(B).bulk&&B.wt} lb · Bats ${B.bats==='S'?'switch (as '+B.side+'HB)':B.bats}${B.style?' · '+esc(B.style):''}</div>
   <div class="meta">${f3(B.avg)} / ${f3(B.obp)} · ${B.hr} HR · Today ${t.h}-for-${t.ab}${t.bb?', '+t.bb+' BB':''}${t.k?', '+t.k+' K':''}</div>
-  <div class="row"><span>Pitching: #${P.num} ${esc(P.name)} (${P.throws}HP)</span><span>${P.pc} P</span></div>
+  <div class="row"><span>Pitching: #${P.num} ${esc(P.name)} (${P.throws}HP)${P.dl?`<br><span class="note">${esc(P.dl.name)}</span>`:''}</span><span>${P.pc} P</span></div>
   <div class="meta">${P.ars.map(a=>PT[a.k].n).join(' · ')}</div>`;
 }
 const PCOL={FF:'#ff6b6b',SI:'#ff9f43',FC:'#c56cf0',SL:'#ffd24a',ST:'#feca57',CU:'#54a0ff',CH:'#1dd1a1',FS:'#48dbfb'};
 function logPitch(p,rec){
-  G.abPitches.push({x:p.cross.x,y:p.cross.y,k:p.key,rec});
+  G.abPitches.push({x:(p.near||p.cross).x,y:(p.near||p.cross).y,k:p.key,rec});
   const log=$('log');if(log.querySelector('.note')&&log.children.length===1)log.innerHTML='';
   const li=document.createElement('li');
   if(rec)li.innerHTML=`<span>${rec.called?'Strike':'Ball'} · ${p.mph.toFixed(0)} ${esc(p.type)}</span>${G.hard?'<span class="note">called</span>':`<span class="${rec.right?'ok':'no'}">${rec.right?'✓':'✗ '+(rec.inZone?'was a strike':'was a ball')}</span>`}`;

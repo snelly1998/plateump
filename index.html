@@ -1575,7 +1575,7 @@ function glHuman(r,j,st){const T=THREE,H=humanBase(),k=st.k||1,lk=st.lk||null,bu
   const skin=st.skin||'#c68863',pants=st.pants||st.uni||'#e6e4dc',cols={skin,uni:st.uni||'#e6e4dc',pants,sock:st.lm?(st.lm.socks?(st.sock||pants):pants):(st.shin||st.sock||pants),sockAt:st.lm&&st.lm.socks?.2:.62,
     sleeve:st.sleeve||skin,gloves:st.gloves||skin,hair:lk?lk.hair:'#2a1d14',hairOn:!!(lk&&lk.hs),beard:!!(lk&&lk.beard&&!st.mask),gear:st.chest||null};
   const key=JSON.stringify(cols);if(m.ck!==key){for(const mt of m.material){const U=mt.userData.U;U.uSkin.value.set(skin);U.uUni.value.set(cols.uni);U.uPants.value.set(pants);U.uSock.value.set(cols.sock);U.uSleeve.value.set(cols.sleeve);U.uGlove.value.set(cols.gloves);
-    U.uHair.value.set(cols.hairOn?cols.hair:skin);U.uBeard.value.set(cols.beard?cols.hair:skin);U.uGear.value.set(cols.gear||'#000');U.uGearOn.value=cols.gear?1:0;U.uSockAt.value=cols.sockAt}m.ck=key}
+    U.uHair.value.set(cols.hairOn?cols.hair:skin);U.uBeard.value.set(cols.beard?mixC(cols.hair,skin,.45):skin);U.uGear.value.set(cols.gear||'#000');U.uGearOn.value=cols.gear?1:0;U.uSockAt.value=cols.sockAt}m.ck=key}
   const pm=st.pk?glPantsTex(st.pk):null,jm=st.jt?jerseyTex(st.jt):null;if(jm&&jm.wrapS!==T.RepeatWrapping){jm.wrapS=T.RepeatWrapping;jm.needsUpdate=true}
   if(m.material[0].map!==pm){m.material[0].map=pm;m.material[0].needsUpdate=true}if(m.material[1].map!==jm){m.material[1].map=jm;m.material[1].needsUpdate=true}
   // the game's joints in three.js space
@@ -1605,7 +1605,7 @@ function glHuman(r,j,st){const T=THREE,H=humanBase(),k=st.k||1,lk=st.lk||null,bu
   const ls=s0*Math.pow(bulk,.8)*1.02,lg=s0*Math.pow(bulk,.8)*1.0;
   for(const s of ['l','r']){const S=s==='l'?'L':'R',sh=s==='l'?shL:shR,el=J['e'+S],hn=J['h'+S],hip=J['hip'+S],kn=J['k'+S],ft=J['f'+S];
     set(HB['uarm'+s],sh,el,fw,null,ls,ls);set(HB['farm'+s],el,hn,fw,null,ls*.95,ls*.95);
-    const fa=sub3(hn,el),fl=Math.hypot(...fa)||1,hlen2=Math.hypot(...sub3(H.bt('hand'+s),H.bh('hand'+s)))*s0;set(HB['hand'+s],hn,add3(hn,fa.map(v=>v/fl*hlen2)),fw,null,s0,s0);
+    const fa=sub3(hn,el),fl=Math.hypot(...fa)||1,hlen2=Math.hypot(...sub3(H.bt('hand'+s),H.bh('hand'+s)))*s0;set(HB['hand'+s],hn,add3(hn,fa.map(v=>v/fl*hlen2*(st.grip?.25:1))),fw,null,s0*(st.grip?.6:1),s0*(st.grip?.6:1));
     const ah=H.yAnk*s0,an=[ft[0],Math.max(ft[1],0)+ah,ft[2]];set(HB['thigh'+s],hip,kn,fw,null,lg,lg);set(HB['shin'+s],kn,an,fw,null,lg*.95,lg*.95);
     let ff=st.face||[0,0,1];ff=[ff[0],0,-ff[2]];const fv=sub3(H.bt('foot'+s),H.bh('foot'+s)),fh=Math.hypot(fv[0],fv[2])*s0;set(HB['foot'+s],an,[an[0]+ff[0]*fh,an[1]+fv[1]*s0,an[2]+ff[2]*fh],[0,1,0],null,s0,s0)}
   // eyes in the sockets
@@ -1620,13 +1620,14 @@ function glBody(j,st){if(!GL||typeof HUMAN==='undefined'||opts.oldBodies)return 
   {const c=mix(j.fL,j.fR,.5),m=P('blob','disc',0);m.position.set(c[0],.035,-c[2]);m.rotation.set(-Math.PI/2,0,0);const w=Math.hypot(j.fL[0]-j.fR[0],j.fL[2]-j.fR[2])/2+.9*k;m.scale.set(w,w,1)}
   const capC=st.cap||'#333',fw=st.hface||st.face||[0,0,1];
   const bk=[-fw[0]*.13*k,0,-fw[2]*.13*k];
-  if(st.lm){ball3(P('helm','half',capC),add3(add3(j.hd,bk),[0,.08*k,0]),.38*k,1.05);const m=P('brim','box',capC);m.position.set(j.hd[0]+fw[0]*.33*k,j.hd[1]+.07*k,-(j.hd[2]+fw[2]*.33*k));m.scale.set(.4*k,.035*k,.2*k);m.rotation.set(0,yawOf(fw),0)}
+  if(st.lm){ball3(P('helm','half',capC),add3(add3(j.hd,bk),[-fw[0]*.03*k,.085*k,-fw[2]*.03*k]),.405*k,1.05);const m=P('brim','box',capC);m.position.set(j.hd[0]+fw[0]*.33*k,j.hd[1]+.07*k,-(j.hd[2]+fw[2]*.33*k));m.scale.set(.4*k,.035*k,.2*k);m.rotation.set(0,yawOf(fw),0)}
   else if(!st.mask){ball3(P('cap','half',capC),add3(add3(j.hd,bk),[0,.12*k,0]),.355*k,1.0);const m=P('brim','box',capC);m.position.set(j.hd[0]+fw[0]*.34*k,j.hd[1]+.1*k,-(j.hd[2]+fw[2]*.34*k));m.scale.set(.42*k,.03*k,.3*k);m.rotation.set(0,yawOf(fw),0)}
-  if(st.helmet){const m=P('flap','sph',capC);const side=st.helmet;m.position.set(j.hd[0]+side[0]*.27*k,j.hd[1]-.08*k,-(j.hd[2]+side[2]*.27*k));m.scale.set(.15*k,.22*k,.22*k)}
+  if(st.helmet){const m=P('flap','sph',capC),side=st.helmet;let e=[fw[2],0,-fw[0]];if(e[0]*side[0]+e[2]*side[2]<0)e=e.map(v=>-v);const c=add3(add3(j.hd,bk),[e[0]*.27*k,-.06*k,e[2]*.27*k]);m.position.set(c[0],c[1],-c[2]);m.scale.set(.06*k,.19*k,.21*k);m.rotation.set(0,yawOf(fw),0)}
   if(st.mask){const hc2=add3(j.hd,[-fw[0]*.12*k,.12*k,-fw[2]*.12*k]),sh=P('cap','sph',mixC(st.chest||capC,'#000000',.45));sh.position.set(hc2[0],hc2[1],-hc2[2]);sh.scale.set(.37*k,.38*k,.42*k);sh.rotation.set(0,yawOf(fw),0);sh.material.roughness=.35;
     const m=P('mask','box','#1a1a1a');m.position.set(j.hd[0]+fw[0]*.27*k,j.hd[1]-.07*k,-(j.hd[2]+fw[2]*.27*k));m.scale.set(.4*k,.46*k,.06*k);m.rotation.set(0,yawOf(fw),0)}
   if(st.glove){const g=st.glove,m=P('glove','sph',st.mask?'#3d2412':'#5b3418');m.position.set(g[0],g[1],-g[2]);if(st.mask)m.scale.set(.46*k,.48*k,.17*k);else m.scale.set(.36*k,.42*k,.22*k);m.rotation.set(0,yawOf(st.gface||st.face||[0,0,1]),0)}
   if(st.bat){seg(P('bat','bat','#c89a5c'),st.bat[0],st.bat[1],.11*k)}
+  if(st.grip){for(const [n,g] of [['fistB',st.grip[0]],['fistF',st.grip[1]]]){const m=P(n,'sph',st.gloves||st.skin||'#c68863');m.position.set(g[0],g[1],-g[2]);m.scale.set(.12*k,.12*k,.12*k)}}
   if(st.ball){ball3(P('hball','sph','#f4f1e8'),st.ball,BALL_R)}
   return r}
 function glBodyOld(j,st){const r=glRig(),k=st.k||1,uni=st.uni,pants=st.pants||st.uni,skin=st.skin||'#c68863',lk=st.lk||null,b=lk?lk.bulk:1,bL=b**.8,bS=b**.6;
@@ -1676,6 +1677,7 @@ function glBodyOld(j,st){const r=glRig(),k=st.k||1,uni=st.uni,pants=st.pants||st
   if(st.mask){const fw=st.hface||st.face||[0,0,1],m=P('mask','box','#151515');m.position.set(j.hd[0]+fw[0]*.32*k,j.hd[1]-.05*k,-(j.hd[2]+fw[2]*.32*k));m.scale.set(.55*k,.62*k,.12*k);m.rotation.set(0,yawOf(fw),0)}
   if(st.glove){const g=st.glove,m=P('glove','sph','#5b3418');m.position.set(g[0],g[1],-g[2]);m.scale.set(.36*k,.42*k,.24*k);m.rotation.set(0,yawOf(st.gface||st.face||[0,0,1]),0)}
   if(st.bat){seg(P('bat','bat','#c89a5c'),st.bat[0],st.bat[1],.11*k)}
+  if(st.grip){for(const [n,g] of [['fistB',st.grip[0]],['fistF',st.grip[1]]]){const m=P(n,'sph',st.gloves||st.skin||'#c68863');m.position.set(g[0],g[1],-g[2]);m.scale.set(.1*k,.1*k,.1*k)}}
   if(st.ball){ball3(P('hball','sph','#f4f1e8'),st.ball,BALL_R)}
   return r}
 
@@ -1723,38 +1725,47 @@ function glCamBase(){const c=GL.cam,f=Math.min(H*1.05,W*1.1)*(C3.zoom||1);c.fov=
   const cp=Math.cos(C3.pitch);c.lookAt(C3.x+Math.sin(C3.yaw)*cp,C3.y-Math.sin(C3.pitch),-(C3.z+Math.cos(C3.yaw)*cp));c.updateProjectionMatrix()}
 function glRender(){if(GL)GL.R.render(GL.S,GL.cam)}
 // ---- the plate-view cast ----
-// The batter's crouch in the pose code is a straight vertical squash, which on a real body reads as short and wide.
-// Rebuild the body as a real athletic crouch: same feet, same hands on the bat, same belt, knee and shoulder heights (the zone),
-// but every bone at its true length, so the knees bend, the hips sit back and the torso leans over the plate.
-function realCrouch(q,B,dirA){if(typeof HUMAN==='undefined'||opts.oldBodies)return;const H=humanBase(),sc=B.h/6.05,len=(a,b)=>Math.hypot(H.bh(b)[0]-H.bh(a)[0],H.bh(b)[1]-H.bh(a)[1],H.bh(b)[2]-H.bh(a)[2]);
+// The pose code's batter crouch is a vertical squash. On a real body that reads as short and wide, and forcing the belt and
+// shoulders down onto the zone's numbers bends the back and pushes the hips out. So build a real athletic stance instead:
+// same feet, knees a little bent over the toes, hips only a touch behind the feet, a straight back tipped toward the plate.
+// The strike zone itself (zoneOf) is unchanged; only the drawn body is natural.
+function armIK(S,Hn,e0,Lu,Lf){const d=sub3(Hn,S),dl=Math.hypot(...d)||1e-3,L=Math.min(dl,Lu+Lf-.01),u=d.map(v=>v/dl),a=(Lu*Lu-Lf*Lf+L*L)/(2*L),h=Math.sqrt(Math.max(0,Lu*Lu-a*a));
+  let pv=sub3(e0,S);const pd=pv[0]*u[0]+pv[1]*u[1]+pv[2]*u[2];pv=[pv[0]-pd*u[0],pv[1]-pd*u[1],pv[2]-pd*u[2]];let pl=Math.hypot(...pv);if(pl<1e-3){pv=[0,-1,0];pl=1}
+  return[S[0]+u[0]*a+pv[0]/pl*h,S[1]+u[1]*a+pv[1]/pl*h,S[2]+u[2]*a+pv[2]/pl*h]}
+function realCrouch(q,B,dirA,hw){if(typeof HUMAN==='undefined'||opts.oldBodies)return null;const H=humanBase(),sc=B.h/6.05,len=(a,b)=>Math.hypot(...sub3(H.bh(b),H.bh(a)));
   const Lt=len('thighl','shinl')*sc,Ls=len('shinl','footl')*sc,Lu=Math.hypot(...sub3(H.bt('uarml'),H.bh('uarml')))*sc,Lf=Math.hypot(...sub3(H.bt('farml'),H.bh('farml')))*sc,ah=H.yAnk*sc;
-  const hz=v=>{const l=Math.hypot(v[0],v[2])||1;return[v[0]/l,0,v[2]/l]},fw=[dirA,0,0];
-  // knees: keep their height, set the shin to its real length
-  for(const s of ['B','F']){const f=q['f'+s],k=q['k'+s],dy=k[1]-(f[1]+ah),d=hz(Math.hypot(k[0]-f[0],k[2]-f[2])>.02?sub3(k,f):fw),hd=Math.sqrt(Math.max(0,Ls*Ls-dy*dy));q['k'+s]=[f[0]+d[0]*hd,k[1],f[2]+d[2]*hd]}
-  // hips: just under the belt, slid back until the thighs are their real length
-  const hc0=mix(q.hB,q.hF,.5),hy=B.belt-.27*sc,oB=sub3(q.hB,hc0),oF=sub3(q.hF,hc0),km=mix(q.kB,q.kF,.5),back=hz([hc0[0]-km[0]-dirA*.5,0,hc0[2]-km[2]]);
-  const at=t=>[hc0[0]+back[0]*t,hy,hc0[2]+back[2]*t],err=t=>{const c=at(t);return(Math.hypot(...sub3(add3(c,oB),q.kB))+Math.hypot(...sub3(add3(c,oF),q.kF)))/2-Lt};
-  let lo=-1.2,hi=1.6;if(err(lo)>0)hi=lo;else if(err(hi)<0)lo=hi;else for(let i=0;i<24;i++){const m=(lo+hi)/2;if(err(m)<0)lo=m;else hi=m}
-  const hc=at((lo+hi)/2),dH=sub3(hc,hc0);q.hB=add3(q.hB,dH);q.hF=add3(q.hF,dH);
-  // shoulders: on the zone's shoulder line, leaning out over the plate so the torso is full length
-  const Lt2=(H.bh('uarml')[1]-H.bh('thighl')[1])*sc,sc0=mix(q.sB,q.sF,.5),sy=B.shoulder,dy=sy-.2*sc-hy,lean=Math.min(.42*sc,Math.sqrt(Math.max(0,Lt2*Lt2-dy*dy))),dir=hz([sc0[0]-hc[0]+dirA*.3,0,sc0[2]-hc[2]]);
-  const nsc=[hc[0]+dir[0]*lean,sy,hc[2]+dir[2]*lean],dS=sub3(nsc,sc0);q.sB=add3(q.sB,dS);q.sF=add3(q.sF,dS);
-  // the hands (and the bat) ride along with the shoulders, so the arms keep the bend the pose gave them
-  const dHn=[dS[0]*.85,0,dS[2]*.85];q.hn=add3(q.hn,dHn);
-  // head rides on the shoulders; elbows re-solved for real arm lengths, bending the way they already bent
-  {const hdo=q.hd;q.hd=[nsc[0]+dirA*.06*sc,sy+.5*sc,nsc[2]];q.hd[2]+=(hdo[2]-sc0[2])*.5}
-  for(const s of ['B','F']){const S=add3(q['s'+s],[0,-.2*sc,0]),Hn=q.hn,e0=q['e'+s],d=sub3(Hn,S),L=Math.min(Math.hypot(...d)||1e-3,Lu+Lf-.01),u=d.map(v=>v/(Math.hypot(...d)||1)),a=(Lu*Lu-Lf*Lf+L*L)/(2*L),h=Math.sqrt(Math.max(0,Lu*Lu-a*a));
-    let pv=sub3(e0,S);const pd=pv[0]*u[0]+pv[1]*u[1]+pv[2]*u[2];pv=[pv[0]-pd*u[0],pv[1]-pd*u[1],pv[2]-pd*u[2]];const pl=Math.hypot(...pv)||1;
-    q['e'+s]=[S[0]+u[0]*a+pv[0]/pl*h,S[1]+u[1]*a+pv[1]/pl*h,S[2]+u[2]*a+pv[2]/pl*h]}
-  return dHn}
+  const hz=v=>{const l=Math.hypot(v[0],v[2])||1;return[v[0]/l,0,v[2]/l]},fw=[dirA,0,0],D=Math.PI/180,u=clamp((1-B.crouch)/.2,0,1);
+  // knees: shins tipped 10-18 degrees toward the plate
+  const al=(10+8*u)*D;
+  for(const s of ['B','F']){const f=q['f'+s],A=[f[0],f[1]+ah,f[2]],dx=fw[0]*Ls*Math.sin(al),dz=(q['h'+s][2]-A[2])*.45;q['k'+s]=[A[0]+dx,A[1]+Math.sqrt(Math.max(0,Ls*Ls-dx*dx-dz*dz)),A[2]+dz]}
+  // hips: thighs 22-38 degrees off vertical, so the seat sits just behind the heels, not out over them
+  const th=(22+16*u)*D,hc0=mix(q.hB,q.hF,.5),oB=sub3(q.hB,hc0),oF=sub3(q.hF,hc0),km=mix(q.kB,q.kF,.5);
+  const hx=km[0]-fw[0]*Lt*Math.sin(th),hzz=hc0[2]+(km[2]-hc0[2])*.3;
+  const at=y=>[hx,y,hzz],err=y=>{const c=at(y);return(Math.hypot(...sub3(add3(c,oB),q.kB))+Math.hypot(...sub3(add3(c,oF),q.kF)))/2-Lt};
+  let lo=km[1],hi=km[1]+Lt+.5;for(let i=0;i<26;i++){const m=(lo+hi)/2;if(err(m)<0)lo=m;else hi=m}
+  const hc=at((lo+hi)/2);q.hB=add3(hc,oB);q.hF=add3(hc,oF);
+  // torso: one straight line from hips to shoulders, tipped 16-24 degrees toward the plate
+  const T2=(H.bh('uarml')[1]-H.bh('thighl')[1])*sc,ph=(16+8*u)*D,sc0=mix(q.sB,q.sF,.5);
+  const sj=[hc[0]+fw[0]*T2*Math.sin(ph),hc[1]+T2*Math.cos(ph),hc[2]+(sc0[2]-hc0[2])*.6];
+  const nsc=add3(sj,[0,.2*sc,0]),dS=sub3(nsc,sc0);q.sB=add3(q.sB,dS);q.sF=add3(q.sF,dS);
+  // hands (and the bat) slide with the shoulders, sideways only, so the bat keeps its height
+  // and no higher than about the ear: a high-hands hitter holds them by the back ear, not over the helmet (eased out once the swing starts)
+  const dHn=[dS[0]*.85,Math.min(0,nsc[1]+.15*sc-q.hn[1])*(hw??1),dS[2]*.85];q.hn=add3(q.hn,dHn);
+  // head sits on top of the spine, chin a touch forward, turned to the pitcher
+  {const hdo=q.hd;q.hd=[sj[0]+fw[0]*.13*sc,sj[1]+.74*sc,sj[2]+(hdo[2]-sc0[2])*.5]}
+  return{dHn,belt:hc[1]+.27*sc,sh:nsc[1],Lu,Lf,sc}}
 function glBatter(now){const B=G.batter,team=bat(),p=batterPose(now),dirA=-B.sgn,k=B.h/6.1,W3=j=>[B.x0+j.a*dirA*k,j.y*k,B.z0+j.f*k],q={};for(const key in p)if(key!=='bat')q[key]=W3(p[key]);
-  const dHn=GL?realCrouch(q,B,dirA):null;
+  const hw=!cur||state==='between'||state==='idle'||now<cur.release||!cur.act||!/whiff|tip|foul|play/.test(cur.act.kind)&&!cur.act.check?1:clamp(1-((now-cur.release)/1000/cur.Tc-.55)/.2,0,1),rc=GL?realCrouch(q,B,dirA,hw):null,dHn=rc&&rc.dHn;
   const home=team===G.home,bd=p.bat,tip0=W3(J(p.hn.a+bd.a*2.8,p.hn.f+bd.f*2.8,p.hn.y+bd.y*2.8)),hnd0=W3(J(p.hn.a-bd.a*.15,p.hn.f-bd.f*.15,p.hn.y-bd.y*.15));
   const tip=dHn?add3(tip0,dHn):tip0,hnd=dHn?add3(hnd0,dHn):hnd0;
+  // grip: both fists stacked on the handle, the front (pitcher-side) hand at the knob and the back hand right above it
+  let hB=q.hn,hF=q.hn,grip=null;
+  if(rc){const bv=sub3(tip,hnd),bl=Math.hypot(...bv)||1,bu=bv.map(v=>v/bl);hF=add3(hnd,bu.map(v=>v*.17*k));hB=add3(hnd,bu.map(v=>v*.45*k));grip=[hB,hF,bu];
+    const dn=[0,-.2*rc.sc,0];q.eB=armIK(add3(q.sB,dn),hB,q.eB,rc.Lu,rc.Lf);q.eF=armIK(add3(q.sF,dn),hF,q.eF,rc.Lu,rc.Lf)}
   // back side = catcher side
-  glBody({hipL:q.hB,hipR:q.hF,kL:q.kB,kR:q.kF,fL:q.fB,fR:q.fF,shL:q.sB,shR:q.sF,eL:q.eB,eR:q.eF,hL:q.hn,hR:q.hn,hd:q.hd},
+  glBody({hipL:q.hB,hipR:q.hF,kL:q.kB,kR:q.kF,fL:q.fB,fR:q.fF,shL:q.sB,shR:q.sF,eL:q.eB,eR:q.eF,hL:hB,hR:hF,hd:q.hd},
     {uni:home?'#f1efe8':'#a7acb2',pants:home?'#f7f5ee':'#b9bec4',cap:team.c1,skin:B.skin,k:1,face:[dirA,0,0],hface:batterLook(q.hd,dirA),helmet:[0,0,1],bat:[hnd,tip],sleeve:team.c1,sock:team.c1,lk:lookOf(B),pk:(home?'h|':'r|')+team.c1+'|'+lookOf(B).dirt.toFixed(1),wbC:B.num%4===0?team.c1:'#f2f1ec',
-     jt:(home?'h|':'r|')+team.c1+'|'+B.num+'|'+(home?team.name:team.city).toUpperCase()+'|'+((B.top-B.belt)/(B.shoulder-.14*k-B.belt)).toFixed(3),gloves:B.num%2?'#151515':team.c1,lm:{belt:B.belt,crease:home?'#a9a69c':'#7d8288',bf:(B.belt-3*B.crouch*k)/(B.shoulder-3*B.crouch*k),hol:1.78*B.crouch*k-B.bot,socks:B.num%3===0}})}
+     jt:(home?'h|':'r|')+team.c1+'|'+B.num+'|'+(home?team.name:team.city).toUpperCase()+'|'+(rc?clamp((B.top-rc.belt)/(rc.sh-.14*k-rc.belt),.05,.6):(B.top-B.belt)/(B.shoulder-.14*k-B.belt)).toFixed(3),gloves:B.num%2?'#151515':team.c1,grip,lm:{belt:rc?rc.belt:B.belt,crease:home?'#a9a69c':'#7d8288',bf:(B.belt-3*B.crouch*k)/(B.shoulder-3*B.crouch*k),hol:1.78*B.crouch*k-B.bot,socks:B.num%3===0}})}
 function pitcherJoints(now){const P=fld().pitcher,m=P.throws==='R'?1:-1;
   let t=0;if(cur&&state!=='between')t=(now-(cur.release-1250))/1000;t=clamp(t,0,1.65);
   let i=0;while(i<PK.length-2&&t>PK[i+1].t)i++;const A=PK[i],B=PK[i+1],u=ease(clamp((t-A.t)/(B.t-A.t),0,1));

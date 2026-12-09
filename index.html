@@ -1737,16 +1737,20 @@ function realCrouch(q,B,dirA){if(typeof HUMAN==='undefined'||opts.oldBodies)retu
   let lo=-1.2,hi=1.6;if(err(lo)>0)hi=lo;else if(err(hi)<0)lo=hi;else for(let i=0;i<24;i++){const m=(lo+hi)/2;if(err(m)<0)lo=m;else hi=m}
   const hc=at((lo+hi)/2),dH=sub3(hc,hc0);q.hB=add3(q.hB,dH);q.hF=add3(q.hF,dH);
   // shoulders: on the zone's shoulder line, leaning out over the plate so the torso is full length
-  const Lt2=(H.bh('uarml')[1]-H.bh('thighl')[1])*sc,sc0=mix(q.sB,q.sF,.5),sy=B.shoulder,dy=sy-.2*sc-hy,lean=Math.sqrt(Math.max(0,Lt2*Lt2-dy*dy)),dir=hz([sc0[0]-hc[0]+dirA*.3,0,sc0[2]-hc[2]]);
+  const Lt2=(H.bh('uarml')[1]-H.bh('thighl')[1])*sc,sc0=mix(q.sB,q.sF,.5),sy=B.shoulder,dy=sy-.2*sc-hy,lean=Math.min(.42*sc,Math.sqrt(Math.max(0,Lt2*Lt2-dy*dy))),dir=hz([sc0[0]-hc[0]+dirA*.3,0,sc0[2]-hc[2]]);
   const nsc=[hc[0]+dir[0]*lean,sy,hc[2]+dir[2]*lean],dS=sub3(nsc,sc0);q.sB=add3(q.sB,dS);q.sF=add3(q.sF,dS);
+  // the hands (and the bat) ride along with the shoulders, so the arms keep the bend the pose gave them
+  const dHn=[dS[0]*.85,0,dS[2]*.85];q.hn=add3(q.hn,dHn);
   // head rides on the shoulders; elbows re-solved for real arm lengths, bending the way they already bent
   {const hdo=q.hd;q.hd=[nsc[0]+dirA*.06*sc,sy+.5*sc,nsc[2]];q.hd[2]+=(hdo[2]-sc0[2])*.5}
   for(const s of ['B','F']){const S=add3(q['s'+s],[0,-.2*sc,0]),Hn=q.hn,e0=q['e'+s],d=sub3(Hn,S),L=Math.min(Math.hypot(...d)||1e-3,Lu+Lf-.01),u=d.map(v=>v/(Math.hypot(...d)||1)),a=(Lu*Lu-Lf*Lf+L*L)/(2*L),h=Math.sqrt(Math.max(0,Lu*Lu-a*a));
     let pv=sub3(e0,S);const pd=pv[0]*u[0]+pv[1]*u[1]+pv[2]*u[2];pv=[pv[0]-pd*u[0],pv[1]-pd*u[1],pv[2]-pd*u[2]];const pl=Math.hypot(...pv)||1;
-    q['e'+s]=[S[0]+u[0]*a+pv[0]/pl*h,S[1]+u[1]*a+pv[1]/pl*h,S[2]+u[2]*a+pv[2]/pl*h]}}
+    q['e'+s]=[S[0]+u[0]*a+pv[0]/pl*h,S[1]+u[1]*a+pv[1]/pl*h,S[2]+u[2]*a+pv[2]/pl*h]}
+  return dHn}
 function glBatter(now){const B=G.batter,team=bat(),p=batterPose(now),dirA=-B.sgn,k=B.h/6.1,W3=j=>[B.x0+j.a*dirA*k,j.y*k,B.z0+j.f*k],q={};for(const key in p)if(key!=='bat')q[key]=W3(p[key]);
-  if(GL)realCrouch(q,B,dirA);
-  const home=team===G.home,bd=p.bat,tip=W3(J(p.hn.a+bd.a*2.8,p.hn.f+bd.f*2.8,p.hn.y+bd.y*2.8)),hnd=W3(J(p.hn.a-bd.a*.15,p.hn.f-bd.f*.15,p.hn.y-bd.y*.15));
+  const dHn=GL?realCrouch(q,B,dirA):null;
+  const home=team===G.home,bd=p.bat,tip0=W3(J(p.hn.a+bd.a*2.8,p.hn.f+bd.f*2.8,p.hn.y+bd.y*2.8)),hnd0=W3(J(p.hn.a-bd.a*.15,p.hn.f-bd.f*.15,p.hn.y-bd.y*.15));
+  const tip=dHn?add3(tip0,dHn):tip0,hnd=dHn?add3(hnd0,dHn):hnd0;
   // back side = catcher side
   glBody({hipL:q.hB,hipR:q.hF,kL:q.kB,kR:q.kF,fL:q.fB,fR:q.fF,shL:q.sB,shR:q.sF,eL:q.eB,eR:q.eF,hL:q.hn,hR:q.hn,hd:q.hd},
     {uni:home?'#f1efe8':'#a7acb2',pants:home?'#f7f5ee':'#b9bec4',cap:team.c1,skin:B.skin,k:1,face:[dirA,0,0],hface:batterLook(q.hd,dirA),helmet:[0,0,1],bat:[hnd,tip],sleeve:team.c1,sock:team.c1,lk:lookOf(B),pk:(home?'h|':'r|')+team.c1+'|'+lookOf(B).dirt.toFixed(1),wbC:B.num%4===0?team.c1:'#f2f1ec',

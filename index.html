@@ -249,11 +249,28 @@ function lookOf(p,kind){if(p.lk)return p.lk;const r=Math.random,h=p.h||(kind==='
   const hair=one(dark?['#120d0a','#1a1410','#241912']:['#1a1410','#2e2016','#4a3220','#6b4a2b','#8d6a3f','#b9925a']);
   p.lk={hair,hs:r()<.14?0:r()<.82?1:2,beard:r()<.42?0:r()<.38?1:r()<.65?2:3,bulk:clamp(p.wt/(190+(h-6.1)*54),.84,1.26),wb:r()<.55,cleat:r()<.5,dirt:0};return p.lk}
 const mixC=(a,b,t)=>{const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),f=(x,y)=>Math.round(x+(y-x)*t);return'#'+((f(A>>16,B>>16)<<16)|(f((A>>8)&255,(B>>8)&255)<<8)|f(A&255,B&255)).toString(16).padStart(6,'0')};
+// every pitcher's pitches have their own shape, within real MLB ranges (inches of induced vertical break and arm-side horizontal break, as Statcast measures them).
+// Velocity of the off-speed stuff hangs off his fastball. A few arms are true flamethrowers: at the top level they sit 98-100 and touch 101-102.
+function fbVelo(P){return 94.5+P.velo+(P.flame||0)}
+function pitchShape(P,k){const fb=fbVelo(P),u=Math.random(),sh={k};
+  if(k==='FF'){const carry=u<.3,dead=u>.82;sh.v=fb;sh.ivb=carry?rnd(18,20.5):dead?rnd(11.5,14):rnd(14,18);sh.hb=carry?rnd(3.5,7.5):dead?rnd(9,12):rnd(6,10);sh.tag=carry?'high-carry':dead?'dead-zone':'' }
+  else if(k==='SI'){sh.v=fb-rnd(.2,1.2);sh.ivb=rnd(3,11);sh.hb=rnd(13,19);sh.tag=sh.ivb<6?'heavy':''}
+  else if(k==='FC'){sh.v=fb-rnd(3,6.5);sh.ivb=rnd(6,13);sh.hb=-rnd(.5,5)}
+  else if(k==='SL'){const gyro=u<.45;sh.v=fb-rnd(gyro?6:7.5,gyro?8.5:10.5);sh.ivb=gyro?rnd(-1,3.5):rnd(-2,6);sh.hb=gyro?-rnd(.5,3):-rnd(3.5,8.5);sh.tag=gyro?'gyro':'sweepy'}
+  else if(k==='ST'){sh.v=fb-rnd(10,15);sh.ivb=rnd(-4,4);sh.hb=-rnd(12,19.5)}
+  else if(k==='CU'){const kc=u<.35;sh.v=fb-rnd(kc?11:13,kc?14:18);sh.ivb=-rnd(kc?6:9,kc?12:17);sh.hb=-rnd(3.5,12);sh.tag=kc?'knuckle':'12-6'}
+  else if(k==='CH'){sh.v=fb-rnd(7,11.5);sh.ivb=rnd(2,10.5);sh.hb=rnd(11,17.5);sh.tag=sh.ivb<5?'fading':''}
+  else if(k==='FS'){sh.v=fb-rnd(5.5,9);sh.ivb=rnd(-2,6);sh.hb=rnd(6,12.5)}
+  else{const d=PT[k];sh.v=d.v+P.velo;sh.ivb=d.ivb;sh.hb=d.hb}
+  const cap={SL:92,ST:88,CU:86,CH:93,FS:93,FC:96}[k];if(cap)sh.v=Math.min(sh.v,cap-rnd(0,1.5));
+  sh.sv=rnd(.45,.85);sh.sm=rnd(.9,1.8);return sh} // pitch-to-pitch scatter: mph and inches of movement
 function makePitcher(starter){
   const throws=Math.random()<.7?'R':'L',fb=Math.random()<.65?'FF':'SI';
   const pool=['SL','ST','CU','CH','FS','FC'].sort(()=>Math.random()-.5).slice(0,ri(2,3));
   const ars=[{k:fb,w:rnd(.4,.55)},...pool.map(k=>({k,w:rnd(.12,.28)}))];
-  const P={name:one(FIRST)+' '+one(LAST),num:ri(11,68),throws,ars,velo:rnd(-2,2.5),cmd:rnd(.85,1.2),relX:rnd(1.5,2.2),relY:rnd(5.5,6.3),ext:rnd(5.9,6.9),pc:0,starter,temper:Math.random()**1.6,mood:0,star:starter&&Math.random()<.3};
+  const fl=Math.random()<(starter?.05:.11)?rnd(4,5.8):0; // a flamethrower (more of them in the bullpen)
+  const P={name:one(FIRST)+' '+one(LAST),num:ri(11,68),throws,ars,flame:fl,velo:fl?rnd(-.3,.6):rnd(-2,2.5),cmd:rnd(.85,1.2),relX:rnd(1.5,2.2),relY:rnd(5.5,6.3),ext:rnd(5.9,6.9),pc:0,starter,temper:Math.random()**1.6,mood:0,star:starter&&Math.random()<.3};
+  for(const a of P.ars)a.s=pitchShape(P,a.k);
   return deliveryOf(P)}
 function deliveryOf(P){ // his own delivery, kept all game: arm slot (which sets where the ball comes out), leg lift, hand set, stride
   const r=Math.random(),slot=r<.12?'over the top':r<.62?'three-quarter':r<.88?'low three-quarter':'sidearm';
@@ -323,7 +340,11 @@ function genPitch(){
   const ahead=G.s>G.b,behind=G.b>G.s;
   const ws=P.ars.map(a=>a.w*(PT[a.k].brk?(ahead?1.4:behind?.6:1)*(G.s===2?1.25:1):(behind?1.5:1)));
   let r=Math.random()*ws.reduce((a,b)=>a+b,0),key=P.ars[0].k;for(let i=0;i<ws.length;i++){r-=ws[i];if(r<0){key=P.ars[i].k;break}}
-  const d=PT[key],mph=d.v+P.velo+L.velo-(P.pc>80?1.2:0)+gauss()*.7;
+  const A=P.ars.find(a=>a.k===key);if(!A.s)A.s=pitchShape(P,key); // games saved before pitch shapes existed
+  const S=A.s,tired=clamp((P.pc-(P.starter?75:20))/30,0,1),fbk=key==='FF'||key==='SI',
+    rear=fbk&&G.s===2&&Math.random()<.4?rnd(.4,1.3):0; // reaching back with two strikes
+  const d=PT[key],mph=Math.min(102.4,S.v+L.velo-tired*1.6+rear+gauss()*S.sv);
+  const ivbI=S.ivb-tired*1.2*(fbk?1:.5)+gauss()*S.sm,hbI=S.hb+gauss()*S.sm*1.1;
   // where the pitcher is trying to throw it, by count
   const mid=(B.bot+B.top)/2,pChase=clamp(.12+.16*G.s-.07*G.b,0,.5),pHeart=clamp(.18+.12*G.b-.05*G.s,.05,.6);
   const q=Math.random(),glove=hand,arm=-hand;let tx,tz,intent;
@@ -340,11 +361,11 @@ function genPitch(){
   // kinematics: constant acceleration with drag, gravity and spin-induced movement
   const x0=-hand*P.relX,y0=P.relY,z0=60.5-P.ext,v=mph*1.467,vp=v*.915,dz=z0-.7;
   const adec=(v*v-vp*vp)/(2*dz),Tc=(v-Math.sqrt(v*v-2*adec*dz))/adec;
-  const hb=-hand*d.hb/12,ivb=d.ivb/12;
+  const hb=-hand*hbI/12,ivb=ivbI/12;
   const ax=2*hb/(Tc*Tc)*.62,ay=-32.17+2*ivb/(Tc*Tc)*.62;
   const vx=(px-x0-.5*ax*Tc*Tc)/Tc,vy=(pz-y0-.5*ay*Tc*Tc)/Tc;
   const tAt=z=>{const s=z0-z;return(v-Math.sqrt(Math.max(0,v*v-2*adec*s)))/adec};
-  const p={key,type:d.n,mph:Math.round(mph*10)/10,x0,y0,z0,v,adec,ax,ay,vx,vy,Tc,tCatch:tAt(CATCH_Z),tFront:tAt(1.416),tBack:tAt(0),hand,tx,tz,intent,px,pz};
+  const p={key,type:d.n,ivb:Math.round(ivbI*10)/10,hbI:Math.round(hbI*10)/10,mph:Math.round(mph*10)/10,x0,y0,z0,v,adec,ax,ay,vx,vy,Tc,tCatch:tAt(CATCH_Z),tFront:tAt(1.416),tBack:tAt(0),hand,tx,tz,intent,px,pz};
   {const a=.5*ay,c=y0-BALL_R,disc=vy*vy-4*a*c,tg=(-vy-Math.sqrt(Math.max(0,disc)))/(2*a);if(tg>0&&tg<p.tCatch){p.tg=tg;p.vyg=vy+ay*tg}}
   p.dirt=!!p.tg&&p.tg<p.tBack;
   // rulebook: the zone is the five-sided plate extruded from the hollow below the kneecap up to the top of the zone.
@@ -1569,9 +1590,9 @@ function glPitcher(now){const team=fld(),{t,j,hw,m}=pitcherJoints(now);
   if(t<.05){const br=Math.sin(now/900)*.04,sw=Math.sin(now/2600)*.05;for(const key of ['shL','shR','hd','eL','eR','hL','hR'])j[key]=[j[key][0]+sw*.5,j[key][1]+br*(key[0]==='h'&&key!=='hd'?.5:1),j[key][2]];j.hipL=[j.hipL[0]+sw,j.hipL[1],j.hipL[2]];j.hipR=[j.hipR[0]+sw,j.hipR[1],j.hipR[2]]}
   const PP=fld().pitcher;if(!PP.skin)PP.skin=one(SKIN);glBody(j,{lk:lookOf(PP,'pit'),skin:PP.skin,pk:(team===G.home?'h|':'r|')+team.c1+'|0',uni:team===G.home?'#f1efe8':'#a7acb2',cap:team.c1,face:[-m*Math.sin(hw),0,-Math.cos(hw)],hface:[0,0,-1],glove:j.hR,gface:[0,0,-1],ball:t<1.25?j.hL:null,sleeve:team.c1,sock:team.c1})}
 function glCatcher(now){const team=fld(),gear=team.c1,uni=team===G.home?'#e6e4dc':'#9aa0a6',s=catcherSet(),z=-2.4,m=mittPos(now),mitt=[m.x,m.y,CATCH_Z];
-  const cb=Math.sin(now/760)*.025,shL=[s-.46,1.95+cb,z+.12],shR=[s+.46,1.95+cb,z+.12];
+  const cb=Math.sin(now/760)*.025,shL=[s-.46,1.8+cb,z+.12],shR=[s+.46,1.8+cb,z+.12];
   glBody({hipL:[s-.36,.95,z-.45],hipR:[s+.36,.95,z-.45],kL:[s-.8,1.05,z+.45],kR:[s+.8,1.05,z+.45],fL:[s-.72,0,z-.4],fR:[s+.72,0,z-.4],shL,shR,
-    eL:add3(mix(shL,mitt,.45),[-.25,-.25,0]),eR:[s+.75,1.35,z+.35],hL:add3(mitt,[0,-.05,-.28]),hR:[s+.62,.95,z+.5],hd:[s,2.3+cb,z+.28]},
+    eL:add3(mix(shL,mitt,.45),[-.25,-.25,0]),eR:[s+.75,1.35,z+.35],hL:add3(mitt,[0,-.05,-.28]),hR:[s+.62,.9,z+.5],hd:[s,2.13+cb,z+.28]},
     {uni,cap:gear,chest:gear,shin:gear,face:[0,0,1],mask:true,glove:mitt,gface:[0,0,1],k:.92})}
 function glMinis(){const t=fld(),c=t===G.home?'#ecebe4':'#9aa0a6';
   for(const [x,z] of [[52,82],[30,118],[-30,118],[-56,80],[-150,262],[0,310],[150,262]])person({p:V(x,z),face:Math.atan2(-x,-z),pose:'crouch',uni:c,cap:t.c1,mitt:true});
@@ -1599,7 +1620,12 @@ function frame(real){
   CAM.x+=(CAM.tx-CAM.x)*.08;if(CAM.ty)CAM.y+=(CAM.ty-CAM.y)*.06;
   {const amp=career.up.camp?.008:.028;CAM.bob=(G&&state==='flight')?amp*(Math.sin(now/83)+.6*Math.sin(now/31)):CAM.bob*.85}if(G&&G.daze&&G.role==='HP'){CAM.bob+=G.daze*.07*Math.sin(now/290)+G.daze*.03*Math.sin(now/137);
     if(state==='flight'&&cur){const e=(now-cur.release)/1000;if(e>cur.tCatch-.14&&e<cur.tCatch+.1)CAM.bob-=.16*G.daze*Math.sin((e-cur.tCatch+.14)/.24*Math.PI)}}
-  {const zp=G&&G.prep&&G.role==='HP'&&clock>=G.prep.t0-200&&clock<G.prep.t0+G.prep.dur;ZM+=((zp?1.6:1)-ZM)*.12;F=F0*ZM;HY=HY0+(ZM-1)*H*.12} // replays push in on the zone
+  {const zp=G&&G.prep&&G.role==='HP'&&clock>=G.prep.t0-200&&clock<G.prep.t0+G.prep.dur;
+    // locking in: as the pitcher comes set the view narrows on the plate, like an umpire's focus, and holds through the catch, then widens again.
+    // the zone's middle stays put on screen, and the whole batter stays in view
+    const lk=G&&G.role==='HP'&&!G.play&&cur&&!cur.bb&&clock>cur.release-900&&clock<cur.release+cur.tCatch*1000+(G.hard?500:1100);
+    const z0=ZM;ZM+=((zp?1.6:lk?(W>H*1.1?1.28:1.1):1)-ZM)*(zp?.12:.07);F=F0*ZM;
+    HY=zp?HY0+(ZM-1)*H*.12:HY0-(ZM-1)*F0*((CAM.y-2.5)/(.7-CAM.z))} // replays push in on the zone
   PAN=F*CAM.x/(.7-CAM.z);
   cx.clearRect(0,0,W,H);glBegin();
   if(G&&!G.over&&(G.play||G.role!=='HP')){
@@ -1833,7 +1859,7 @@ function renderAB(){
   <div class="meta">${B.pos} · ${Math.floor(B.h)}'${Math.round((B.h%1)*12)}", ${lookOf(B).bulk&&B.wt} lb · Bats ${B.bats==='S'?'switch (as '+B.side+'HB)':B.bats}${B.style?' · '+esc(B.style):''}</div>
   <div class="meta">${f3(B.avg)} / ${f3(B.obp)} · ${B.hr} HR · Today ${t.h}-for-${t.ab}${t.bb?', '+t.bb+' BB':''}${t.k?', '+t.k+' K':''}</div>
   <div class="row"><span>Pitching: #${P.num} ${esc(P.name)} (${P.throws}HP)${P.dl?`<br><span class="note">${esc(P.dl.name)}</span>`:''}</span><span>${P.pc} P</span></div>
-  <div class="meta">${P.ars.map(a=>PT[a.k].n).join(' · ')}</div>`;
+  <div class="meta">${P.ars.map(a=>(a.s&&a.s.tag&&a.k!=='CU'?a.s.tag[0].toUpperCase()+a.s.tag.slice(1)+' ':'')+(a.s&&a.s.tag==='knuckle'?'Knuckle Curve':PT[a.k].n)+(a.s?' '+Math.round(a.s.v+G.L.velo):'')).join(' · ')}</div>`;
 }
 const PCOL={FF:'#ff6b6b',SI:'#ff9f43',FC:'#c56cf0',SL:'#ffd24a',ST:'#feca57',CU:'#54a0ff',CH:'#1dd1a1',FS:'#48dbfb'};
 function logPitch(p,rec){

@@ -1146,12 +1146,15 @@ function drawPlay(t){
     if(F.throwAt!==undefined&&t>F.throwAt-.35&&t<F.throwAt+.25){pose='throw';phase=clamp((t-F.throwAt)/.25,-1,1)*Math.PI;const nx=PL.segs.find(g=>Math.abs(g.t0-F.throwAt)<.01);if(nx)face=Math.atan2(nx.b.x-p.x,nx.b.z-p.z)}
     if(F.stretch&&t>(F.catchAt-.7)){pose='stretch';face=Math.atan2(F.stretch.from.x-p.x,F.stretch.from.z-p.z);const u=clamp((t-(F.catchAt-.7))/.6,0,1);glove=[lerp(p.x,F.stretch.glove.x,u),lerp(3.5,F.stretch.glove.y,u),lerp(p.z,F.stretch.glove.z,u)];
       if(F.pulled&&t>F.catchAt-.12){pose='crouch';glove=[F.stretch.glove.x,F.stretch.glove.y-.5,F.stretch.glove.z]}}
-    if(F.tag&&t>F.catchAt-(F.lead??.5)){pose='crouch';const g=F.tag.glove,tp=F.tag.tagPt,u=clamp((t-F.catchAt)/Math.max(.05,(PL.tOut-F.catchAt)),0,1);glove=t<F.catchAt?[g.x,g.y,g.z]:[lerp(g.x,tp.x,u),lerp(g.y,tp.y,u),lerp(g.z,tp.z,u)];face=Math.atan2(g.x-p.x,g.z-p.z)}
+    if(F.tag&&t>F.catchAt-(F.lead??.5)){pose='crouch';const g=F.tag.glove,tp=F.tag.tagPt,u=clamp((t-F.catchAt)/Math.max(.05,(PL.tOut-F.catchAt)),0,1);glove=t<F.catchAt?[g.x,g.y,g.z]:[lerp(g.x,tp.x,u),lerp(g.y,tp.y,u),lerp(g.z,tp.z,u)];
+      // square up to the throw, then turn to the runner for the tag (the glove is too close to his body to aim by)
+      const sg=PL.segs.find(q=>Math.abs(q.t1-F.catchAt)<.05)||PL.segs[PL.segs.length-1],src=sg&&sg.a?sg.a:g,rn=PL.run?runAt(PL.run,t-(PL.run.offset||0)).p:tp;
+      const fa=Math.atan2(src.x-p.x,src.z-p.z),fb=Math.atan2(rn.x-p.x,rn.z-p.z),w=clamp((t-F.catchAt+.05)/.2,0,1);let d=fb-fa;d=Math.atan2(Math.sin(d),Math.cos(d));face=fa+d*w}
     if(F.up&&t>.4){pose='up'}
     if(F.catcher&&t<F.throwAt-.4){pose='crouch';face=0}
-    const c=p3(p.x,3,p.z);if(c)items.push({z:c.z,draw:()=>person({p,face,pose,phase,v:fv,acc:facc,glove,uni:homeUni(fl),cap:fl.c1,mitt:true})})}
+    const c=p3(p.x,3,p.z);if(c)items.push({z:c.z,draw:()=>person({p,face,pose,phase,v:fv,acc:facc,glove,uni:homeUni(fl),cap:fl.c1,mitt:true,gear:F.pos==='C'})})}
   {const used=new Set(PL.fielders.map(F=>F.pos));for(const k of ['P','C','1B','2B','SS','3B','LF','CF','RF'])if(!used.has(k)){const q=k==='P'?SPOT.P:k==='C'?SPOT.C:SPOT[k];const c=p3(q.x,3,q.z);
-    if(c)items.push({z:c.z,draw:()=>person({p:q,face:k==='C'?0:Math.atan2(PL.focus.x-q.x,PL.focus.z-q.z),pose:k==='C'?'crouch':'ready',uni:homeUni(fl),cap:fl.c1,mitt:true})})}}
+    if(c)items.push({z:c.z,draw:()=>person({p:q,face:k==='C'?0:Math.atan2(PL.focus.x-q.x,PL.focus.z-q.z),pose:k==='C'?'crouch':'ready',uni:homeUni(fl),cap:fl.c1,mitt:true,gear:k==='C'})})}}
   // runners
   const addRunner=(R,off=0)=>{const tt=t-off;const a=runAt(R,tt);const slideK=R.o.slide&&a.sl;const pose=slideK?(R.o.slide==='head'?'slideH':'slideF'):a.moving?'run':'ready';
     const c=p3(a.p.x,3,a.p.z);if(c)items.push({z:c.z,draw:()=>person({p:a.p,face:a.face,pose,phase:a.ph,v:a.v,acc:a.acc,uni:homeUni(bat),cap:bat.c1,skin:R.skin})})};
@@ -1720,7 +1723,7 @@ function glPerson(J,o,r){ // from the base-view pose joints
   const k=o.k||1,R=[r.x,0,r.z],f=[Math.sin(o.face),0,Math.cos(o.face)],off=(p,s)=>[p[0]+R[0]*s*k,p[1],p[2]+R[2]*s*k];
   const shL=off(J.sh,-.55),shR=off(J.sh,.55),el=(s,h,d)=>add3(mix(s,h,.5),[R[0]*d*k,-.25*k,R[2]*d*k]);
   glBody({hipL:off(J.hip,-.33),hipR:off(J.hip,.33),kL:J.kL,kR:J.kR,fL:J.fL,fR:J.fR,shL,shR,eL:J.eL||el(shL,J.hL,-.2),eR:J.eR||el(shR,J.hR,.2),hL:J.hL,hR:J.hR,hd:J.hd},
-    {uni:o.uni||'#e6e4dc',cap:o.cap,skin:o.skin,k,face:f,glove:o.mitt?J.hL:null,sock:o.uni==='#1b2430'?'#1b2430':o.cap,sleeve:o.uni==='#1b2430'?'#1b2430':null,pants:o.uni==='#1b2430'?'#4a4f57':null})}
+    {uni:o.uni||'#e6e4dc',cap:o.cap,skin:o.skin,k,face:f,glove:o.mitt?J.hL:null,chest:o.gear?o.cap:null,shin:o.gear?o.cap:null,mask:!!o.gear,curl:!!o.gear,sock:o.uni==='#1b2430'?'#1b2430':o.cap,sleeve:o.uni==='#1b2430'?'#1b2430':null,pants:o.uni==='#1b2430'?'#4a4f57':null})}
 function glCamPlate(){const c=GL.cam;c.fov=2*Math.atan(H/2/F)*180/Math.PI;c.aspect=W/H;c.position.set(CAM.x,CAM.y+(CAM.bob||0),-CAM.z);c.rotation.set(0,0,0);
   c.setViewOffset(W,H,-PAN,H/2-HY,W,H);c.updateProjectionMatrix()}
 function glCamBase(){const c=GL.cam,f=Math.min(H*1.05,W*1.1)*(C3.zoom||1);c.fov=2*Math.atan(H/2/f)*180/Math.PI;c.aspect=W/H;c.clearViewOffset();c.position.set(C3.x,C3.y,-C3.z);
@@ -1824,13 +1827,15 @@ function zoneNear(q,top,bot){ // closest point of the 3D zone to q
   let b=null,bd=1e9;for(let i=0,j=4;i<5;j=i++){const [ax,az]=PLATE[j],[bx,bz]=PLATE[i],ex=bx-ax,ez=bz-az,u=clamp(((q.x-ax)*ex+(q.z-az)*ez)/(ex*ex+ez*ez),0,1),px=ax+ex*u,pz=az+ez*u,d=Math.hypot(q.x-px,q.z-pz);if(d<bd){bd=d;b={x:px,y,z:pz}}}return b}
 // Easy replay inset: the same pitch from behind, from above and from the side, drawn to scale, so a near miss reads as a miss
 function drawRevInset(R,col){if(!R.path||!R.near)return;const nr=R.near,zn=zoneNear(nr,R.top,R.bot);
-  const pw=Math.min(132,(W-36)/3.25),ph=pw,gap=6,tw=pw*3+gap*2+16,th=ph+44,bx=G.batter&&proj(G.batter.x0,3,G.batter.z0).x>W/2?10:W-tw-10,by=H-th-(W<600?104:100);
+  // a column down the screen edge away from the batter, never over the zone (Jared)
+  let zx0=1e9,zx1=-1e9;for(const y of [R.top,R.bot])for(const [x,z] of PLATE){const q=proj(x,y,z);zx0=Math.min(zx0,q.x);zx1=Math.max(zx1,q.x)}
+  const left=!(G.batter&&proj(G.batter.x0,3,G.batter.z0).x<W/2),room=(left?zx0:W-zx1)-30,pw=clamp(Math.min(room,(H-(W<600?92+150:58+96)-16*2-46)/3),46,110),ph=pw,gap=16,tw=pw+16,th=ph*3+gap*2+46,bx=left?8:W-tw-8,by=W<600?92:58;
   cx.save();cx.fillStyle='rgba(8,16,12,.86)';cx.fillRect(bx,by,tw,th);cx.strokeStyle='rgba(255,255,255,.18)';cx.lineWidth=1;cx.strokeRect(bx+.5,by+.5,tw-1,th-1);
   const sp=Math.max(1.7,2.4*(Math.hypot(nr.x-zn.x,nr.y-zn.y,nr.z-zn.z)+BALL_R)+.3),views=[
-    ['From behind',p=>[p.x,p.y],[zn.x,zn.y],sp,[[-HALF_W,R.bot],[HALF_W,R.bot],[HALF_W,R.top],[-HALF_W,R.top]]],
-    ['From above',p=>[p.x,p.z],[zn.x,zn.z],sp,PLATE.map(([x,z])=>[x,z])],
-    ['From the side',p=>[-p.z,p.y],[-zn.z,zn.y],sp,[[-1.416,R.bot],[0,R.bot],[0,R.top],[-1.416,R.top]]]];
-  views.forEach(([name,f,c,span,poly],i)=>{const ox=bx+8+i*(pw+gap),oy=by+24,s=pw/span,M=p=>{const [u,v]=f(p);return[ox+pw/2+(u-c[0])*s,oy+ph/2-(v-c[1])*s]};
+    ['Behind',p=>[p.x,p.y],[zn.x,zn.y],sp,[[-HALF_W,R.bot],[HALF_W,R.bot],[HALF_W,R.top],[-HALF_W,R.top]]],
+    ['Above',p=>[p.x,p.z],[zn.x,zn.z],sp,PLATE.map(([x,z])=>[x,z])],
+    ['Side',p=>[-p.z,p.y],[-zn.z,zn.y],sp,[[-1.416,R.bot],[0,R.bot],[0,R.top],[-1.416,R.top]]]];
+  views.forEach(([name,f,c,span,poly],i)=>{const ox=bx+8,oy=by+20+i*(ph+gap),s=pw/span,M=p=>{const [u,v]=f(p);return[ox+pw/2+(u-c[0])*s,oy+ph/2-(v-c[1])*s]};
     cx.fillStyle='rgba(255,255,255,.05)';cx.fillRect(ox,oy,pw,ph);cx.font='600 11px Inter,sans-serif';cx.fillStyle='#cfd8d3';cx.textAlign='center';cx.textBaseline='alphabetic';cx.fillText(name,ox+pw/2,oy-6);
     cx.save();cx.beginPath();cx.rect(ox,oy,pw,ph);cx.clip();
     const P=poly.map(([u,v])=>[ox+pw/2+(u-c[0])*s,oy+ph/2-(v-c[1])*s]);cx.fillStyle='rgba(255,255,255,.12)';cx.strokeStyle='#ffffffcc';cx.lineWidth=1.4;cx.setLineDash([4,3]);cx.beginPath();P.forEach(([x,y],k)=>k?cx.lineTo(x,y):cx.moveTo(x,y));cx.closePath();cx.fill();cx.stroke();cx.setLineDash([]);
@@ -1839,7 +1844,7 @@ function drawRevInset(R,col){if(!R.path||!R.near)return;const nr=R.near,zn=zoneN
     if(!R.inZone&&Math.hypot(nx-zx,ny-zy)>r+1){cx.strokeStyle='#ff6b6b';cx.lineWidth=1.5;cx.beginPath();cx.moveTo(zx,zy);cx.lineTo(nx,ny);cx.stroke()}
     cx.restore()});
   cx.font='700 12px Inter,sans-serif';cx.textAlign='left';cx.fillStyle=R.inZone?'#ffd640':'#f4f1e8';
-  cx.fillText(R.inZone?`Touched the zone by ${R.inches.toFixed(1)} in: strike`:`Closest the ball got: ${R.inches.toFixed(1)} in off the zone`,bx+8,by+th-6);cx.restore()}
+  cx.font='700 11px Inter,sans-serif';cx.textAlign='center';cx.fillText(R.inZone?`In by ${R.inches.toFixed(1)}"`:`Missed by ${R.inches.toFixed(1)}"`,bx+tw/2,by+th-10);cx.restore()}
 function revPath(c){const a=c.tFront!=null?c:null;if(!a)return null;const out=[],t0=a.tFront-9/a.v,t1=Math.min(a.tCatch,a.tBack+1.3/a.v),B=G.batter;for(let i=0;i<=90;i++){const q=pos(a,t0+(t1-t0)*i/90);q.inz=zoneDist(q,B)-BALL_R<=0;out.push(q)}return out}
 function frame(real){
   requestAnimationFrame(frame);fpsTick(real);

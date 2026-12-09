@@ -1581,6 +1581,8 @@ function glHuman(r,j,st){const T=THREE,H=humanBase(),k=st.k||1,lk=st.lk||null,bu
   // the game's joints in three.js space
   const W=p=>[p[0],p[1],-p[2]],J={};for(const key in j)if(j[key])J[key]=W(j[key]);
   let fw=st.face||[0,0,1];fw=[fw[0],0,-fw[2]];{const l=Math.hypot(fw[0],fw[2])||1;fw=[fw[0]/l,0,fw[2]/l]}
+  // the callers name joints by back/front, not left/right: if the 'L' joints are really on the body's right, swap them, or the mesh comes out mirrored (inside out)
+  {const lv=[fw[2],0,-fw[0]],hv=sub3(J.hipL,J.hipR);if(hv[0]*lv[0]+hv[2]*lv[2]<0)for(const n of ['hip','k','f','sh','e','h']){const t=J[n+'L'];J[n+'L']=J[n+'R'];J[n+'R']=t}}
   const hipC=mix(J.hipL,J.hipR,.5),hipW=Math.hypot(...sub3(J.hipL,J.hipR))||.6;
   let shL=J.shL,shR=J.shR;if(st.lm){const d=.2*k;shL=add3(shL,[0,-d,0]);shR=add3(shR,[0,-d,0])}
   const shC=mix(shL,shR,.5),left=sub3(shL,shR),hl=sub3(J.hipL,J.hipR);
@@ -1603,9 +1605,9 @@ function glHuman(r,j,st){const T=THREE,H=humanBase(),k=st.k||1,lk=st.lk||null,bu
   set(HB.head,hbase,[hbase[0],hbase[1]+hlen*hs,hbase[2]],hf,null,hs,hs);set(HB.neck,nk,hbase,fw,null,s0*Math.pow(bulk,.6),s0*Math.pow(bulk,.6));
   // arms and legs
   const ls=s0*Math.pow(bulk,.8)*1.02,lg=s0*Math.pow(bulk,.8)*1.0;
-  for(const s of ['l','r']){const S=s==='l'?'L':'R',sh=s==='l'?shL:shR,el=J['e'+S],hn=J['h'+S],hip=J['hip'+S],kn=J['k'+S],ft=J['f'+S];
+  for(const s of ['l','r']){const S=s==='l'?'L':'R',sh=s==='l'?shL:shR,el=J['e'+S],hn=J['h'+S],hip=tor(H.bh('thigh'+s),wr(H.bh('thigh'+s))),kn=J['k'+S],ft=J['f'+S];
     set(HB['uarm'+s],sh,el,fw,null,ls,ls);set(HB['farm'+s],el,hn,fw,null,ls*.95,ls*.95);
-    const fa=sub3(hn,el),fl=Math.hypot(...fa)||1,hlen2=Math.hypot(...sub3(H.bt('hand'+s),H.bh('hand'+s)))*s0;set(HB['hand'+s],hn,add3(hn,fa.map(v=>v/fl*hlen2*(st.grip?.25:1))),fw,null,s0*(st.grip?.6:1),s0*(st.grip?.6:1));
+    const fa=sub3(hn,el),fl=Math.hypot(...fa)||1,hlen2=Math.hypot(...sub3(H.bt('hand'+s),H.bh('hand'+s)))*s0;set(HB['hand'+s],hn,add3(hn,fa.map(v=>v/fl*hlen2*(st.grip||st.curl?.25:1))),fw,null,s0*(st.grip||st.curl?.6:1),s0*(st.grip||st.curl?.6:1));
     const ah=H.yAnk*s0,an=[ft[0],Math.max(ft[1],0)+ah,ft[2]];set(HB['thigh'+s],hip,kn,fw,null,lg,lg);set(HB['shin'+s],kn,an,fw,null,lg*.95,lg*.95);
     let ff=st.face||[0,0,1];ff=[ff[0],0,-ff[2]];const fv=sub3(H.bt('foot'+s),H.bh('foot'+s)),fh=Math.hypot(fv[0],fv[2])*s0;set(HB['foot'+s],an,[an[0]+ff[0]*fh,an[1]+fv[1]*s0,an[2]+ff[2]*fh],[0,1,0],null,s0,s0)}
   // eyes in the sockets
@@ -1625,7 +1627,7 @@ function glBody(j,st){if(!GL||typeof HUMAN==='undefined'||opts.oldBodies)return 
   if(st.helmet){const m=P('flap','sph',capC),side=st.helmet;let e=[fw[2],0,-fw[0]];if(e[0]*side[0]+e[2]*side[2]<0)e=e.map(v=>-v);const c=add3(add3(j.hd,bk),[e[0]*.27*k,-.06*k,e[2]*.27*k]);m.position.set(c[0],c[1],-c[2]);m.scale.set(.06*k,.19*k,.21*k);m.rotation.set(0,yawOf(fw),0)}
   if(st.mask){const hc2=add3(j.hd,[-fw[0]*.12*k,.12*k,-fw[2]*.12*k]),sh=P('cap','sph',mixC(st.chest||capC,'#000000',.45));sh.position.set(hc2[0],hc2[1],-hc2[2]);sh.scale.set(.37*k,.38*k,.42*k);sh.rotation.set(0,yawOf(fw),0);sh.material.roughness=.35;
     const m=P('mask','box','#1a1a1a');m.position.set(j.hd[0]+fw[0]*.27*k,j.hd[1]-.07*k,-(j.hd[2]+fw[2]*.27*k));m.scale.set(.4*k,.46*k,.06*k);m.rotation.set(0,yawOf(fw),0)}
-  if(st.glove){const g=st.glove,m=P('glove','sph',st.mask?'#3d2412':'#5b3418');m.position.set(g[0],g[1],-g[2]);if(st.mask)m.scale.set(.46*k,.48*k,.17*k);else m.scale.set(.36*k,.42*k,.22*k);m.rotation.set(0,yawOf(st.gface||st.face||[0,0,1]),0)}
+  if(st.glove){const g=st.glove,m=P('glove','sph',st.mask?'#3d2412':'#5b3418');m.position.set(g[0],g[1],-g[2]+(st.curl?.09:0));if(st.mask)m.scale.set(.44*k,.46*k,(st.curl?.22:.17)*k);else m.scale.set(.36*k,.42*k,.22*k);m.rotation.set(0,yawOf(st.gface||st.face||[0,0,1]),0)}
   if(st.bat){seg(P('bat','bat','#c89a5c'),st.bat[0],st.bat[1],.11*k)}
   if(st.grip){for(const [n,g] of [['fistB',st.grip[0]],['fistF',st.grip[1]]]){const m=P(n,'sph',st.gloves||st.skin||'#c68863');m.position.set(g[0],g[1],-g[2]);m.scale.set(.12*k,.12*k,.12*k)}}
   if(st.ball){ball3(P('hball','sph','#f4f1e8'),st.ball,BALL_R)}
@@ -1739,13 +1741,13 @@ function realCrouch(q,B,dirA,hw){if(typeof HUMAN==='undefined'||opts.oldBodies)r
   const al=(10+8*u)*D;
   for(const s of ['B','F']){const f=q['f'+s],A=[f[0],f[1]+ah,f[2]],dx=fw[0]*Ls*Math.sin(al),dz=(q['h'+s][2]-A[2])*.45;q['k'+s]=[A[0]+dx,A[1]+Math.sqrt(Math.max(0,Ls*Ls-dx*dx-dz*dz)),A[2]+dz]}
   // hips: thighs 22-38 degrees off vertical, so the seat sits just behind the heels, not out over them
-  const th=(22+16*u)*D,hc0=mix(q.hB,q.hF,.5),oB=sub3(q.hB,hc0),oF=sub3(q.hF,hc0),km=mix(q.kB,q.kF,.5);
+  const th=(18+12*u)*D,hc0=mix(q.hB,q.hF,.5),oB=sub3(q.hB,hc0),oF=sub3(q.hF,hc0),km=mix(q.kB,q.kF,.5);
   const hx=km[0]-fw[0]*Lt*Math.sin(th),hzz=hc0[2]+(km[2]-hc0[2])*.3;
   const at=y=>[hx,y,hzz],err=y=>{const c=at(y);return(Math.hypot(...sub3(add3(c,oB),q.kB))+Math.hypot(...sub3(add3(c,oF),q.kF)))/2-Lt};
   let lo=km[1],hi=km[1]+Lt+.5;for(let i=0;i<26;i++){const m=(lo+hi)/2;if(err(m)<0)lo=m;else hi=m}
   const hc=at((lo+hi)/2);q.hB=add3(hc,oB);q.hF=add3(hc,oF);
   // torso: one straight line from hips to shoulders, tipped 16-24 degrees toward the plate
-  const T2=(H.bh('uarml')[1]-H.bh('thighl')[1])*sc,ph=(16+8*u)*D,sc0=mix(q.sB,q.sF,.5);
+  const T2=(H.bh('uarml')[1]-H.bh('thighl')[1])*sc,ph=(15+6*u)*D,sc0=mix(q.sB,q.sF,.5);
   const sj=[hc[0]+fw[0]*T2*Math.sin(ph),hc[1]+T2*Math.cos(ph),hc[2]+(sc0[2]-hc0[2])*.6];
   const nsc=add3(sj,[0,.2*sc,0]),dS=sub3(nsc,sc0);q.sB=add3(q.sB,dS);q.sF=add3(q.sF,dS);
   // hands (and the bat) slide with the shoulders, sideways only, so the bat keeps its height
@@ -1793,10 +1795,10 @@ function glCatcher(now){const team=fld(),gear=team.c1,uni=team===G.home?'#e6e4dc
     glBody({hipL:[s-.36,.95,z-.45],hipR:[s+.36,.95,z-.45],kL:[s-.8,1.05,z+.45],kR:[s+.8,1.05,z+.45],fL:[s-.72,0,z-.4],fR:[s+.72,0,z-.4],shL,shR,
       eL:add3(mix(shL,mitt,.45),[-.25,-.25,0]),eR:[s+.75,1.35,z+.35],hL:add3(mitt,[0,-.05,-.28]),hR:[s+.62,.9,z+.5],hd:[s,2.13+cb,z+.28]},
       {uni,cap:gear,chest:gear,shin:gear,face:[0,0,1],mask:true,glove:mitt,gface:[0,0,1],k:.92});return}
-  const shL=[s-.42,2.02+cb,z+.62],shR=[s+.42,2.02+cb,z+.62],hd=[s,2.42+cb,z+.9],mh=add3(mitt,[0,-.05,-.3]);
+  const shL=[s-.42,2.02+cb,z+.62],shR=[s+.42,2.02+cb,z+.62],hd=[s,2.42+cb,z+.9],mh=add3(mitt,[0,-.04,-.13]);
   const r=glBody({hipL:[s-.31,1.22,z-.55],hipR:[s+.31,1.22,z-.55],kL:[s-.82,1.22,z+.6],kR:[s+.82,1.22,z+.6],fL:[s-.72,0,z-.35],fR:[s+.72,0,z-.35],shL,shR,
     eL:add3(mix(shL,mh,.5),[-.3,-.3,0]),eR:[s+.72,1.5,z+.25],hL:mh,hR:[s+.7,1.25,z+.55],hd},
-    {uni,cap:gear,chest:gear,shin:gear,face:[0,0,1],mask:true,glove:mitt,gface:[0,0,1],k:.92});
+    {uni,cap:gear,chest:gear,shin:gear,face:[0,0,1],mask:true,glove:mitt,gface:[0,0,1],k:.92,curl:true});
   // the chest protector's harness across his back
   for(const [a,b,n] of [[shL,[s+.3,1.45,z-.25],'strapA'],[shR,[s-.3,1.45,z-.25],'strapB']]){const m=glPart(r,n,'cyl','#151515');seg(m,add3(a,[0,.02,-.12]),b,.045)}}
 function glMinis(){const t=fld(),c=t===G.home?'#ecebe4':'#9aa0a6';
@@ -1817,7 +1819,7 @@ function drawZone3(top,bot){ // the strike zone as the rulebook has it: home pla
   cx.strokeStyle='#ffffffd9';cx.lineWidth=1.6;cx.setLineDash([6,4]);
   for(const R of [T,Bt]){cx.beginPath();R.forEach((q,i)=>i?cx.lineTo(q.x,q.y):cx.moveTo(q.x,q.y));cx.closePath();cx.stroke()}
   cx.beginPath();for(let i=0;i<5;i++){cx.moveTo(T[i].x,T[i].y);cx.lineTo(Bt[i].x,Bt[i].y)}cx.stroke();cx.setLineDash([])}
-function revPath(c){const a=c.tFront!=null?c:null;if(!a)return null;const out=[],t0=a.tFront-.03,t1=Math.min(a.tCatch,a.tBack+.025);for(let i=0;i<=14;i++)out.push(pos(a,t0+(t1-t0)*i/14));return out}
+function revPath(c){const a=c.tFront!=null?c:null;if(!a)return null;const out=[],t0=a.tFront-9/a.v,t1=Math.min(a.tCatch,a.tBack+1.3/a.v),B=G.batter;for(let i=0;i<=90;i++){const q=pos(a,t0+(t1-t0)*i/90);q.inz=zoneDist(q,B)-BALL_R<=0;out.push(q)}return out}
 function frame(real){
   requestAnimationFrame(frame);fpsTick(real);
   if(!paused)clock+=Math.min(real-lastReal,50)*(G&&state==='resolve'?1.9:1);lastReal=real;const now=clock;if(!paused)runTasks();
@@ -1876,8 +1878,10 @@ function frame(real){
   if(G&&G.rev&&!G.hard&&G.role==='HP'&&clock-G.rev.t<3200&&!(cur&&cur.release>G.rev.t&&clock>cur.release-450)){ // Easy, after the call only: the zone and where it actually crossed
     const R=G.rev,fade=clamp((3200-(clock-R.t))/400,0,1),col=R.right?'#5fe39a':'#ff6b6b';
     cx.globalAlpha=fade;drawZone3(R.top,R.bot);
-    if(R.path){cx.strokeStyle=col;cx.lineWidth=2;cx.setLineDash([2,4]);cx.beginPath();R.path.forEach((p,i)=>{const q=proj(p.x,p.y,p.z);i?cx.lineTo(q.x,q.y):cx.moveTo(q.x,q.y)});cx.stroke();cx.setLineDash([])}
-    const nq=R.near||{x:R.x,y:R.y,z:.7},q=proj(nq.x,nq.y,nq.z),rr=Math.max(5,BALL_R*q.s+2);cx.fillStyle=col;cx.strokeStyle='#fff';cx.lineWidth=2;cx.beginPath();cx.arc(q.x,q.y,rr,0,6.3);cx.fill();cx.stroke();
+    // the ball's real flight, ball-wide, far to near: gold wherever any part of the ball touches the 3D zone (a strike), white where it doesn't
+    if(R.path){for(const p of R.path){const q=proj(p.x,p.y,p.z),r=Math.max(2.5,BALL_R*q.s);cx.fillStyle=p.inz?'rgba(255,214,64,.9)':'rgba(255,255,255,.5)';cx.beginPath();cx.arc(q.x,q.y,r,0,6.3);cx.fill()}
+      const e=R.path[R.path.length-1],q=proj(e.x,e.y,e.z),r=Math.max(4,BALL_R*q.s);cx.fillStyle='#f4f1e8';cx.strokeStyle=col;cx.lineWidth=2;cx.beginPath();cx.arc(q.x,q.y,r,0,6.3);cx.fill();cx.stroke()}
+    const nq=R.near||{x:R.x,y:R.y,z:.7},q=proj(nq.x,nq.y,nq.z),rr=Math.max(5,BALL_R*q.s+2);
     const txt=`${R.right?'✓':'✗'} ${R.inZone?'Strike':'Ball'} · ${R.inches.toFixed(1)} in ${R.inZone?'inside':'off'}`;cx.font='700 14px Inter,sans-serif';const tw=cx.measureText(txt).width+16,tx=q.x+rr+tw+14<W?q.x+rr+8:q.x-rr-8-tw,ty=clamp(q.y-12,8,H-32);
     cx.fillStyle='rgba(10,20,16,.82)';cx.fillRect(tx,ty,tw,24);cx.fillStyle=col;cx.textAlign='left';cx.textBaseline='middle';cx.fillText(txt,tx+8,ty+12);cx.globalAlpha=1;cx.textBaseline='alphabetic';
   }

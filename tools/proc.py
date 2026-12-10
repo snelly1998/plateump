@@ -50,7 +50,7 @@ P2=f(P)
 for target in [.62,.75]:
     Pd,Td=fs.simplify(P2.astype(np.float32),T.astype(np.int32),target_reduction=target)
     print('target',target,len(Pd),len(Td))
-Pd,Td=fs.simplify(P2.astype(np.float32),T.astype(np.int32),target_reduction=.62)
+Pd,Td=fs.simplify(P2.astype(np.float32),T.astype(np.int32),target_reduction=float(__import__('os').environ.get('RED','.62')))
 # nearest original vertex for weights
 idx=np.zeros(len(Pd),int)
 for i in range(0,len(Pd),2000):
@@ -60,5 +60,5 @@ top=np.argsort(-wd,1)[:,:4];tw=np.take_along_axis(wd,top,1);tw/=tw.sum(1,keepdim
 eyes={s:f(V[gv[f'joint-{s}-eye']].mean(0)).tolist() for s in 'lr'}
 out={'pos':np.round(Pd,4).tolist(),'idx':Td.flatten().tolist(),'si':top.flatten().tolist(),'sw':np.round(tw,3).flatten().tolist(),
  'bones':BONES,'bh':{b:f(BH[b]).round(4).tolist() for b in BONES},'bt':{b:f(BT[b]).round(4).tolist() for b in BONES},'eyes':eyes}
-json.dump(out,open('human.json','w'))
+json.dump(out,open(__import__('os').environ.get('OUT','human.json'),'w'))
 print('front axis check: nose z',P2[P2[:,1].argmax()],'eye',eyes)

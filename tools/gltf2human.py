@@ -93,6 +93,11 @@ def lap(X):
 it=int(os.environ.get('SMOOTH','12'))
 for k in range(it):
     Q+=cl[:,None]*.55*lap(Q);Q+=cl[:,None]*-.58*lap(Q)
+# an athlete, not a superhero: thin the chest and lats (depth and width) between the waist and the collarbones
+ys=(Q[:,1]-Q[:,1].min())*6.0/(Q[:,1].max()-Q[:,1].min());xs=np.abs(Q[:,0])*6.0/(Q[:,1].max()-Q[:,1].min())
+wy=np.clip((ys-3.3)/.45,0,1)*np.clip((5.2-ys)/.3,0,1);wx=np.clip((.85-xs)/.3,0,1);wt=wy*wx*(EX[wid]==0)
+zc0=np.interp(ys,[3.3,4.4,5.1],[BH['spine'][2],BH['chest'][2],BH['neck'][2]])
+Q[:,2]=zc0+(Q[:,2]-zc0)*(1-float(os.environ.get('CHEST_Z','.16'))*wt);Q[:,0]=Q[:,0]*(1-float(os.environ.get('CHEST_X','.07'))*wt)
 # trim the seat: pull the back of the hips in toward the body
 sc0=6.0/(Q[:,1].max()-Q[:,1].min());yq=(Q[:,1]-Q[:,1].min())*sc0
 zb=BH['hips'][2]-.06/sc0;bump=np.clip(1-np.abs(yq-3.0)/.6,0,1)**1.5*(np.abs(Q[:,0])*sc0<.62)

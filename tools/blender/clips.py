@@ -73,9 +73,9 @@ POST = {  # posture: pelvis (loc, yaw, side, fwd), spine, chest
     'u': dict(pel=(V(-.13, 0, 3.13), 0, 0, 18), spine=(-2, 0, 18), chest=(-5, 0, 16)),
 }
 HANDS = {  # knob offset from the shoulder centre, bat direction, elbow hints (relative to the shoulder centre)
-    'l': dict(off=V(.16, -.59, -.55), bdir=V(-.13, -.46, .88), eB=V(.05, -1.2, -.45), eF=V(.2, .05, -.95)),
-    'n': dict(off=V(.06, -.66, -.23), bdir=V(-.2, -.2, .96), eB=V(-.05, -1.29, .04), eF=V(.16, .01, -.63)),
-    'h': dict(off=V(.02, -.71, .02), bdir=V(-.06, -.1, .99), eB=V(-.05, -1.25, .3), eF=V(.2, .05, -.35)),
+    'l': dict(off=V(.32, -.52, -.52), bdir=V(-.13, -.46, .88), eB=V(.1, -.95, -.75), eF=V(.4, .25, -1.0)),
+    'n': dict(off=V(.24, -.58, -.2), bdir=V(-.2, -.2, .96), eB=V(.0, -1.0, -.45), eF=V(.4, .25, -.85)),
+    'h': dict(off=V(.2, -.62, .04), bdir=V(-.06, -.1, .99), eB=V(.0, -1.05, -.2), eF=V(.4, .25, -.65)),
 }
 def stance_spec(pk='n', hk='n'):
     p = POST[pk]; h = HANDS[hk]
@@ -122,7 +122,7 @@ def launch_spec():
     S['pel'] = (V(-.17, .12, 2.86), -10, 0, 23); S['spine'] = (-16, 0, 22); S['chest'] = (-22, 2, 20)
     S['neck'] = (26, 0, 6); S['head'] = (70, 0, 10)
     S['footF'] = foot_flat(LAND_F, 18); S['kneeF'] = V(.55, 1.1, 1.8); S['kneeB'] = V(.5, -.75, 1.7)
-    S['knob'] = V(.2, -.66, 4.3); S['bdir'] = sph(205, 52); S['elbB'] = V(-.3, -1.4, 4.15); S['elbF'] = V(.45, -.1, 3.75)
+    S['knob'] = V(.32, -.72, 4.2); S['bdir'] = sph(205, 52); S['elbB'] = V(.05, -1.15, 3.65); S['elbF'] = V(.6, .25, 3.55)
     return S
 LAUNCH = launch_spec()
 T_REL, T_LAND = .38, .62   # seconds: release, front foot down (the game maps its own timing onto these)
@@ -157,7 +157,7 @@ for kind in ('kick', 'tap', 'none'):
 BA = {'i': 1.95, 'm': 2.75, 'o': 3.5}    # distance out toward the plate (inside edge, middle, outside edge)
 BY = {'l': 1.65, 'm': 2.5, 'h': 3.35}    # height
 BF = {'i': 1.2, 'm': .85, 'o': .5}       # how far out front it's met
-SWEET = 2.25
+SWEET = 2.3
 FC = 10   # contact frame (1/6 s after foot-down launch at 60 fps)
 contacts = {}
 def swing_clip(xk, yk):
@@ -169,11 +169,11 @@ def swing_clip(xk, yk):
     ins = {'i': 1, 'm': 0, 'o': -1}[xk]; low = {'l': 1, 'm': 0, 'h': -1}[yk]
     # contact pose
     C = dict(LAUNCH)
-    C['pel'] = (V(-.02, .22, 2.93 - .14 * max(low, 0) + .04 * min(low, 0)), 80 + 10 * ins, 0, 18 + 4 * low)
-    C['spine'] = (72 + 12 * ins, 8 + 8 * low, 20 + 5 * low); C['chest'] = (62 + 15 * ins, 14 + 10 * low, 22 + 6 * low)
-    C['neck'] = (45, 0, 15); C['head'] = (30 + 8 * ins, 0, 22 + 8 * low)
+    C['pel'] = (V(-.02, .12, 2.72 - .14 * max(low, 0) + .04 * min(low, 0)), 76 + 10 * ins, 8, 16 + 4 * low)
+    C['spine'] = (64 + 10 * ins, 15 + 6 * low, 21 + 5 * low); C['chest'] = (54 + 12 * ins, 24 + 8 * low, 23 + 6 * low)
+    C['neck'] = (40, 0, 20); C['head'] = (24 + 8 * ins, 0, 30 + 8 * low)
     C['footF'] = foot_flat(LAND_F, 30); C['kneeF'] = V(.6, 1.5, 1.9)
-    C['footB'] = foot_at((AB[0] + .47 + .05, AB[1] + .1), 55, 38); C['kneeB'] = V(1.0, -.25, 1.5)
+    C['footB'] = foot_at((AB[0] + .55, AB[1] + .3), 62, 45); C['kneeB'] = V(1.15, -.35, 1.25)
     C['bdir'] = bd
     # torso first, then find a knob spot the arms can actually reach, as close to the sweet-spot contact as possible
     pl = C['pel']; po.seg('pelvis', Rw(*pl[1:]), loc=pl[0]); po.seg('spine', Rw(*C['spine'])); po.seg('chest', Rw(*C['chest']))
@@ -187,17 +187,17 @@ def swing_clip(xk, yk):
         if eB > 0: knob += (shB - gB).normalized() * min(eB, .05)
     C['knob'] = knob
     contacts[name] = list(knob + bd * SWEET) + list(bd)
-    C['elbF'] = shF.lerp(knob, .5) + V(0, .4, .5); C['elbB'] = shB.lerp(knob, .5) + V(.1, -.35, -.55)
+    C['elbF'] = shF.lerp(knob, .5) + V(0, .4, .5); C['elbB'] = shB.lerp(knob, .5) + V(-.1, -.25, -.7)
     # the slot: hips well open, shoulders still back, hands down by the back shoulder with the barrel lagging behind toward the catcher
     S1 = dict(LAUNCH)
     S1['pel'] = (V(-.13, .16, 2.86), 18, 0, 22); S1['spine'] = (-4, 2, 22); S1['chest'] = (-14, 4, 21)
-    S1['knob'] = V(.24, -.62, 4.05 - .08 * low); S1['bdir'] = sph(228, 42); S1['elbB'] = V(-.1, -1.15, 3.7); S1['elbF'] = V(.6, .05, 3.7)
+    S1['knob'] = V(.38, -.55, 3.98 - .08 * low); S1['bdir'] = sph(228, 42); S1['elbB'] = V(.15, -1.0, 3.4); S1['elbF'] = V(.7, .25, 3.55)
     S1['footB'] = foot_at((AB[0] + .47, AB[1]), 10, 6); S1['kneeB'] = V(.6, -.65, 1.65)
     S2 = dict(LAUNCH)
-    S2['pel'] = (V(-.07, .2, 2.88 - .06 * max(low, 0)), 52 + 6 * ins, 0, 21); S2['spine'] = (32 + 6 * ins, 5 + 5 * low, 22); S2['chest'] = (20 + 8 * ins, 9 + 6 * low, 22 + 3 * low)
+    S2['pel'] = (V(-.07, .24, 2.84 - .06 * max(low, 0)), 50 + 6 * ins, 4, 20); S2['spine'] = (32 + 6 * ins, 5 + 5 * low, 22); S2['chest'] = (20 + 8 * ins, 9 + 6 * low, 22 + 3 * low)
     S2['neck'] = (40, 0, 10); S2['head'] = (45, 0, 18 + 5 * low)
-    S2['knob'] = LAUNCH['knob'].lerp(knob, .55) + V(-.05, -.1, .15); S2['bdir'] = sph(268, 22 - 10 * low)
-    S2['elbB'] = V(.35, -.75, 3.35 - .2 * low); S2['elbF'] = V(.75, .45, 3.75)
+    S2['knob'] = V(.62, -.25, 3.62 - .15 * low); S2['bdir'] = sph(268, 22 - 10 * low)
+    S2['elbB'] = V(.4, -.6, 3.1 - .2 * low); S2['elbF'] = V(.85, .5, 3.55)
     S2['footB'] = foot_at((AB[0] + .5, AB[1] + .05), 30, 20); S2['kneeB'] = V(.8, -.5, 1.55)
     S2['footF'] = foot_flat(LAND_F, 25); S2['kneeF'] = V(.6, 1.35, 1.85)
     # just before contact: the barrel releases
@@ -208,12 +208,12 @@ def swing_clip(xk, yk):
     E = dict(C); E['pel'] = (C['pel'][0] + V(0, .03, .03), 92 + 5 * ins, 0, 16); E['spine'] = (95, 6, 18); E['chest'] = (98, 8, 18)
     E['head'] = (32, 0, 20); E['bdir'] = sph(az_c + 55, el_c + 12)
     E['knob'] = knob + V(.25, .55, .2); E['elbF'] = E['knob'] + V(-.4, .3, .6); E['elbB'] = E['knob'] + V(-.5, -.5, -.3)
-    E['footB'] = foot_at((AB[0] + .55, AB[1] + .15), 75, 45); E['kneeB'] = V(1.0, -.05, 1.45)
+    E['footB'] = foot_at((AB[0] + .6, AB[1] + .38), 75, 50); E['kneeB'] = V(1.0, -.05, 1.45)
     # finish: hands high over the front shoulder, bat wrapped behind the back
-    F = dict(E); F['pel'] = (C['pel'][0] + V(.02, .06, .06), 98, 0, 14); F['spine'] = (106, 4, 14); F['chest'] = (112, 2, 12)
+    F = dict(E); F['pel'] = (C['pel'][0] + V(.02, .1, .12), 96, 0, 12); F['spine'] = (106, 4, 12); F['chest'] = (116, 4, 10)
     F['neck'] = (70, 0, 8); F['head'] = (62, 0, 10)
-    F['knob'] = V(-.15, .55, 4.85); F['bdir'] = sph(250, -25); F['elbF'] = V(-.2, 1.25, 4.25); F['elbB'] = V(.9, .75, 4.55)
-    F['footB'] = foot_at((AB[0] + .6, AB[1] + .2), 88, 50); F['kneeB'] = V(.9, .2, 1.45)
+    F['knob'] = V(-.1, .6, 5.15); F['bdir'] = sph(232, -38); F['elbF'] = V(-.35, 1.3, 4.5); F['elbB'] = V(.95, .7, 4.7)
+    F['footB'] = foot_at((AB[0] + .62, AB[1] + .42), 88, 55); F['kneeB'] = V(.9, .2, 1.45)
     F['footF'] = foot_flat(LAND_F, 40); F['kneeF'] = V(.45, 1.55, 1.95)
     W = blend(E, F, .5); W['bdir'] = sph(az_c + 120, 5); W['knob'] = E['knob'].lerp(F['knob'], .5) + V(.15, .25, .1)
     key_spec(0, LAUNCH); key_spec(4, S1); key_spec(7, S2); key_spec(9, S3); key_spec(FC, C); key_spec(13, E); key_spec(19, W); key_spec(28, F); key_spec(40, F)

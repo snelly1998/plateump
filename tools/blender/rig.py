@@ -21,6 +21,11 @@ DEFORM = ['root', 'pelvis', 'spine', 'chest', 'neck', 'head', 'headc',
 def build(meta_path, name='Batter'):
     M = load_meta(meta_path); s = H / 6.0
     bh = {k: M2B(v, s) for k, v in M['bh'].items()}; bt = {k: M2B(v, s) for k, v in M['bt'].items()}
+    # shoulder joints a touch narrower than the mesh's (real joint spacing is about 1.3 ft on a 6 ft man)
+    for side in 'lr':
+        d = Vector((0, bh['uarm' + side].y * .08, 0))
+        for k in ('uarm', 'farm', 'hand'):
+            bh[k + side] -= d; bt[k + side] -= d
     # pre-bend elbows (back) and knees (forward) a touch so the IK chains know which way to fold
     for side in 'lr':
         bt['uarml' if side == 'l' else 'uarmr'] += Vector((-.06, 0, 0)); bh['farm' + side] = bt['uarm' + side].copy()

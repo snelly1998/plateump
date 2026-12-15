@@ -171,10 +171,10 @@ const LEVELS=[
   {name:'Single-A',short:'A',need:84,games:2,velo:-5,cmd:1.25},
   {name:'Double-A',short:'AA',need:88,games:3,velo:-3,cmd:1.15},
   {name:'Triple-A',short:'AAA',need:91,games:3,velo:-1.5,cmd:1.1},
-  {name:'The Majors',short:'MLB',need:94,games:4,velo:0,cmd:1}];
+  {name:'The Majors',short:'Majors',need:94,games:4,velo:0,cmd:1}];
 const T=(city,name,abbr,c1)=>({city,name,abbr,c1});
 const CITIES=['Cedar Falls','Pine Bluff','Gulf Shore','Mesa Verde','Lakeport','Hollow Creek','Iron Range','Bay City','Redwater','Summit','Harbor Town','Prairie','Capital City','Northfield','Silver Lake','Desert Sun','Atlantic','Great Plains','Pacific','Midland','Riverbend','Copper Hill','Twin Forks','Granite City','Blue Ridge','Saltwater','Elk Grove','Fox Valley','Kettle Falls','Marble Bay','Oak Harbor','Painted Rock','Quarry Point','Red Mesa','Stone Harbor','Timber Lake','Union Gap','Vista Del Mar','Willow Bend','Yellow Pine','Ashford','Brookhaven','Clearwater Bay','Dry Creek','Evergreen','Falcon Ridge','Glenwood','High Plains','Indigo Bay','Juniper Flats','Kingsbridge','Lone Pine','Maple Grove','New Haven Shores','Ocean Park','Port Royal','Queensbury','Rock Island','Sandy Point','Thunder Bay','Upland','Valley Forge','West Fork','Bayou City','Coal Creek','Delta Point','Eagle Pass','Frost Valley','Gold Coast','Hidden Springs','Iron Bridge','Jasper Falls','Keystone','Lighthouse Point','Mill Creek','North Shore','Oxbow','Palisade','Rapid River','Sun Valley','Three Rivers','Windham','Crescent City','Harvest Moon'];
-const MASCOTS=['Owls','Rivermen','Pelicans','Coyotes','Loons','Foxes','Miners','Gulls','Rail Cats','Peaks','Anchors','Twisters','Senators','Huskies','Sturgeon','Scorpions','Mariners','Bison','Ravens','Ironmen','Thunder','Hawks','Lumberjacks','Sea Dogs','Wranglers','Comets','Stallions','Badgers','Herons','Grizzlies','Pioneers','Moose','Wolves','Barons','Tide','Rattlers','Bobcats','Hammerheads','Sentinels','Drillers','Mudcats','Fireflies','Knights','Cyclones','Outlaws','Voyagers','Jackrabbits','Ospreys','Rockhounds','Spikes','Storm','Engineers','Aviators','Bulldogs','Captains','Riverhawks','Sandhogs','Clippers','Generals','Hornets','Monarchs','Navigators','Phantoms','Rangers','Shockers','Trailblazers','Vipers','Woodpeckers','Yard Goats','Zephyrs','Blue Herons','Grasshoppers','Ironbirds','Lugnuts','Skeeters'];
+const MASCOTS=['Owls','Rivermen','Sandpipers','Coyotes','Kingfishers','Foxes','Miners','Gulls','Switchmen','Peaks','Anchors','Twisters','Statesmen','Huskies','Sturgeon','Scorpions','Deckhands','Bison','Ravens','Ironmen','Thunderheads','Hawks','Lumberjacks','Salt Dogs','Wranglers','Meteors','Stallions','Badgers','Herons','Kodiaks','Homesteaders','Moose','Wolves','Landlords','Tide','Sidewinders','Lynx','Stingrays','Sentinels','Roughnecks','Bullheads','Lamplighters','Squires','Dust Devils','Outlaws','Voyagers','Jackrabbits','Ospreys','Prospectors','Spikes','Squall','Engineers','Barnstormers','Bulldogs','Skippers','Riverhawks','Tunnelers','Schooners','Colonels','Yellowjackets','Viceroys','Navigators','Phantoms','Trailhands','Shockers','Wagoneers','Vipers','Flickers','Railroaders','Gales','Blue Herons','Crickets','Steel Wings','Wrenches','Gnats'];
 const LEAGUES=['Frontier Rookie League','Coastal League','Heartland League','Continental League','The Majors'];
 const PAL=['#7a4a1f','#1d4e89','#0f7c7c','#8a2d1f','#123d6b','#b8461b','#3b3b3b','#2a6f97','#a31f2c','#2b5f3f','#0d2c54','#5b3a8c','#7d1128','#26415e','#4a5a6a','#b5651d','#0b3d6e','#5a2d0c','#1f1f2e','#7f1d1d','#006d5b','#c2410c','#334155','#9d174d'];
 function leagueTeams(lv){let seed=9001+lv*131;const r=()=>(seed=(seed*1664525+1013904223)%4294967296)/4294967296;
@@ -251,7 +251,7 @@ function lookOf(p,kind){if(p.lk)return p.lk;const r=Math.random,h=p.h||(kind==='
   const hair=one(dark?['#120d0a','#1a1410','#241912']:['#1a1410','#2e2016','#4a3220','#6b4a2b','#8d6a3f','#b9925a']);
   p.lk={hair,hs:r()<.14?0:r()<.82?1:2,beard:r()<.42?0:r()<.38?1:r()<.65?2:3,bulk:clamp(p.wt/(190+(h-6.1)*54),.84,1.26),wb:r()<.55,cleat:r()<.5,dirt:0};return p.lk}
 const mixC=(a,b,t)=>{const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16),f=(x,y)=>Math.round(x+(y-x)*t);return'#'+((f(A>>16,B>>16)<<16)|(f((A>>8)&255,(B>>8)&255)<<8)|f(A&255,B&255)).toString(16).padStart(6,'0')};
-// every pitcher's pitches have their own shape, within real MLB ranges (inches of induced vertical break and arm-side horizontal break, as Statcast measures them).
+// every pitcher's pitches have their own shape, within real big-league ranges (inches of induced vertical break and arm-side horizontal break, as pitch tracking measures them).
 // Velocity of the off-speed stuff hangs off his fastball. A few arms are true flamethrowers: at the top level they sit 98-100 and touch 101-102.
 function fbVelo(P){return 94.5+P.velo+(P.flame||0)}
 function pitchShape(P,k){const fb=fbVelo(P),u=Math.random(),sh={k};
@@ -357,7 +357,7 @@ function genPitch(){
   else if(q<pChase+pHeart){intent='heart';tx=gauss()*.25;tz=mid+gauss()*.3}
   else{intent='edge';const e=Math.random();
     if(e<.5){tx=(Math.random()<.5?-1:1)*(HALF_W+.11+gauss()*.15);tz=rnd(B.bot+.1,B.top-.1)}
-    else{tx=rnd(-HALF_W,HALF_W);tz=(e<.8?B.bot-.11:B.top+.11)+gauss()*.15}} // pitchers live just off the edges: about half of all pitches end up in the zone, like MLB
+    else{tx=rnd(-HALF_W,HALF_W);tz=(e<.8?B.bot-.11:B.top+.11)+gauss()*.15}} // pitchers live just off the edges: about half of all pitches end up in the zone, like the big leagues
   const sd=.27*P.cmd*L.cmd*(P.pc>85?1.15:1);
   const px=tx+gauss()*sd,pz=clamp(tz+gauss()*sd,-.7,5.6);
   // kinematics: constant acceleration with drag, gravity and spin-induced movement
@@ -1355,7 +1355,7 @@ function flatShape(pts,y,mat,recv=true){ // pts: [[x,z],...] in game coords
   const m=new T.Mesh(g,layerMat(mat,y));m.position.y=y;m.receiveShadow=recv;GL.S.add(m);return m}
 function strip(a,b,w,y,mat){const T=THREE,dx=b[0]-a[0],dz=b[1]-a[1],L=Math.hypot(dx,dz),m=new T.Mesh(new T.PlaneGeometry(w,L),layerMat(mat,y));m.rotation.x=-Math.PI/2;m.rotation.z=Math.atan2(-dx,dz);
   m.position.set((a[0]+b[0])/2,y,-(a[1]+b[1])/2);m.receiveShadow=true;GL.S.add(m);return m}
-// ---- the ballpark: an MLB-size park with a photo-scanned turf and clay field, swept concrete stands with real rows of seats and a seated crowd,
+// ---- the ballpark: a big-league-size park with a photo-scanned turf and clay field, swept concrete stands with real rows of seats and a seated crowd,
 // dugouts, a backstop net, foul poles, a padded outfield wall, two decks with a roof and light banks, and a photographed sky.
 // Field layout (game feet): plate point at 0,0; a = distance from the 3B line (the 1B line runs along a), b = distance from the 1B line.
 const PARK_DIR='assets/park/',R2=Math.SQRT1_2;
@@ -1569,7 +1569,7 @@ function buildField(){
       if(Math.random()<.7){g.fillStyle=`rgba(255,214,150,${.25+Math.random()*.4})`;g.fillRect(x+4+Math.random()*10,h*.45,8+Math.random()*12,h*.4)}}g.fillStyle='#41474d';g.fillRect(0,0,w,5);g.fillRect(0,h-6,w,6)},[1,1]);
   glassT.wrapS=T.RepeatWrapping;
   const glassM=new T.MeshBasicMaterial({map:glassT,color:0x9aa3ad});GL.glassM=glassM;
-  const rib=cvTex(1024,32,(g,w,h)=>{g.fillStyle='#05080c';g.fillRect(0,0,w,h);const ads=['PLAY BALL','HOT DOGS $4','RIVERSIDE MOTORS','PRAIRIE BANK','COLD DRINKS','HARBOR LIGHT INSURANCE','NORTHGATE FORD'];g.font='700 20px Oswald,Impact,sans-serif';g.textBaseline='middle';
+  const rib=cvTex(1024,32,(g,w,h)=>{g.fillStyle='#05080c';g.fillRect(0,0,w,h);const ads=['PLAY BALL','HOT DOGS $4','RIVERSIDE MOTORS','PRAIRIE BANK','COLD DRINKS','HARBOR LIGHT INSURANCE','NORTHGATE AUTO'];g.font='700 20px Oswald,Impact,sans-serif';g.textBaseline='middle';
       let x=8;for(let i=0;x<w;i++){const t=ads[i%ads.length],tw=g.measureText(t).width;if(x+tw>w-8)break;g.fillStyle=['#ffd24a','#f4f4f4','#54a0ff','#ff7b7b','#7fe0a6'][i%5];g.fillText(t,x,h/2+1);x+=tw+44}},null);rib.wrapS=T.RepeatWrapping;
   const ribM=new T.MeshBasicMaterial({map:rib});
   const eyeM=lam(0xffffff,{map:noiseTex(256,256,'#16301f',.35,[1,1])});
@@ -1586,7 +1586,7 @@ function buildField(){
       g.fillStyle='#e8c33a';g.fillRect(0,0,w,4); // yellow home-run line along the top
       const ad=(ta,tb,txt,bg,fg)=>{const t0=Math.min(ta,tb),t1=Math.max(ta,tb);g.fillStyle=bg;g.fillRect(t0*px,9,(t1-t0)*px,h-16);g.fillStyle=fg;g.font='700 34px Oswald,Impact,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(txt,(t0+t1)/2*px,h/2+3,(t1-t0)*px-10)};
       const tAt=th=>{let best=0,bd=1e9;for(const f of FB){const d=Math.abs(f.src.th-th);if(d<bd){bd=d;best=f.t}}return LB-best}; // drawn mirrored: the texture runs right to left
-      ad(tAt(36),tAt(28),'PRAIRIE BANK','#f2efe6','#123a6b');ad(tAt(-28),tAt(-36),'RIVERSIDE MOTORS','#123a6b','#f2efe6');ad(tAt(17),tAt(13),'COLD DRINKS','#b3242c','#fff');ad(tAt(-13),tAt(-17),'NORTHGATE FORD','#f2efe6','#1d1d1d');
+      ad(tAt(36),tAt(28),'PRAIRIE BANK','#f2efe6','#123a6b');ad(tAt(-28),tAt(-36),'RIVERSIDE MOTORS','#123a6b','#f2efe6');ad(tAt(17),tAt(13),'COLD DRINKS','#b3242c','#fff');ad(tAt(-13),tAt(-17),'NORTHGATE AUTO','#f2efe6','#1d1d1d');
       for(const th of [44,24,0,-24,-44]){const t=tAt(th);g.fillStyle='#f4f1e6';g.font='700 46px Oswald,Impact,sans-serif';g.textAlign='center';g.textBaseline='middle';g.fillText(String(Math.round(OFR(Math.abs(th)*Math.PI/180)/ (th===44||th===-44?1:1))),t*px,h/2+4)}},null);
     ofT.anisotropy=8;ofT.wrapS=T.RepeatWrapping;ofT.repeat.x=-1;wallStrip(FB,9,lam(0xffffff,{map:ofT}),null,1/LB);
     // dugouts: a dark slot under a padded roof, a bench, a rail
@@ -1685,7 +1685,7 @@ function glBoard(){if(!GL||!GL.board)return;const B=GL.board,key=G?[G.away.abbr,
     g.fillStyle='#f3f1ea';g.font='600 26px Oswald,sans-serif';g.fillText(`${G.top?'TOP':'BOT'} ${G.inn}   B ${G.b}  S ${G.s}  O ${G.outs}`,28,220)}
   B.t.needsUpdate=true}
 // ---- pooled people and balls, rebuilt from poses every frame ----
-function glBegin(){if(!GL)return;if(RB&&RB.root)RB.root.visible=false;for(const r of GL.rigs){r.g.visible=false;for(const k in r.parts)r.parts[k].visible=false}GL.ri=0;for(const b of GL.balls)b.visible=false;GL.bi=0}
+function glBegin(){if(!GL)return;if(RB&&RB.root)RB.root.visible=false;if(RC&&RC.root)RC.root.visible=false;for(const r of GL.rigs){r.g.visible=false;for(const k in r.parts)r.parts[k].visible=false}GL.ri=0;for(const b of GL.balls)b.visible=false;GL.bi=0}
 function glRig(){let r=GL.rigs[GL.ri++];if(!r){r={g:new THREE.Group(),parts:{}};GL.S.add(r.g);GL.rigs.push(r)}r.g.visible=true;return r}
 function glPart(r,name,geo,color){let m=r.parts[name];if(!m){const mat=geo==='disc'?new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.32,depthWrite:false}):new THREE.MeshStandardMaterial({roughness:name==='helm'||name==='flap'?.22:name==='cap'?.4:/^(head|jaw|ear|nose|neck)/.test(name)?.55:.78,metalness:name==='helm'||name==='flap'?.12:0});m=new THREE.Mesh(GL.geo[geo],mat);m.castShadow=geo!=='disc';r.g.add(m);r.parts[name]=m}
   m.visible=true;if(m.col!==color){m.material.color.set(color);m.col=color}return m}
@@ -2131,13 +2131,13 @@ function rbEnv(){if(RB.env)return RB.env;const f=[],mk=(top,bot,sun)=>{const c=d
   // a soft sky-over-field reflection so the glossy helmet shell reads as a hard shell instead of a flat ball
   for(let i=0;i<6;i++)f.push(i===2?mk('#dfe9f4','#dfe9f4',0):i===3?mk('#6b5a45','#6b5a45',0):mk('#c6d6e6','#5d6b4a',i===4));
   const t=new THREE.CubeTexture(f);t.encoding=THREE.sRGBEncoding;t.needsUpdate=true;return RB.env=t}
-function rbHelmMat(){const T=THREE,m=new T.MeshPhysicalMaterial({color:0x13294b,roughness:.3,metalness:0,clearcoat:.8,clearcoatRoughness:.08,side:T.DoubleSide});
-  const U={tLogo:{value:null},uMirH:{value:0}};m.userData.U=U;
+function rbHelmMat(noLogo){const T=THREE,m=new T.MeshPhysicalMaterial({color:0x13294b,roughness:.3,metalness:0,clearcoat:.8,clearcoatRoughness:.08,side:T.DoubleSide});
+  const U={tLogo:{value:null},uMirH:{value:0}};m.userData.U=U;m.customProgramCacheKey=()=>noLogo?'helmNL':'helmL';
   // team letter on the front of the shell, projected straight on from the front (helmet mesh space: x across, y up, z forward)
   m.onBeforeCompile=s=>{Object.assign(s.uniforms,U);
     s.vertexShader='varying vec3 vHP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nvHP=position;');
     s.fragmentShader='uniform sampler2D tLogo;uniform float uMirH;varying vec3 vHP;\n'+s.fragmentShader.replace('#include <color_fragment>',`#include <color_fragment>
-  if(vHP.x>.075&&vHP.y>1.63){float lu=vHP.z/.085+.5;if(uMirH>.5)lu=1.-lu;float lv=(1.775-vHP.y)/.085;
+  if(${noLogo?'false':'true'}&&vHP.x>.075&&vHP.y>1.63){float lu=vHP.z/.085+.5;if(uMirH>.5)lu=1.-lu;float lv=(1.775-vHP.y)/.085;
     if(lu>0.&&lu<1.&&lv>0.&&lv<1.){vec4 L=texture2D(tLogo,vec2(lu,lv));diffuseColor.rgb=mix(diffuseColor.rgb,L.rgb,L.a);}}`).replace('gl_FragColor = vec4( outgoingLight, diffuseColor.a );',`
   {vec3 Nh=normalize(vNormal),Vh=normalize(vViewPosition);if(!gl_FrontFacing)Nh=-Nh;float fr=1.-clamp(dot(Nh,Vh),0.,1.);vec3 Rh=reflect(-Vh,Nh);
    outgoingLight*=mix(1.,.6,fr*fr); // shell curves away: darker toward the silhouette
@@ -2177,13 +2177,15 @@ function rbDecal(key,word,num,name,c1){let t=RB.dec[key];if(t)return t;const cv=
   g.save();g.translate(768,172);g.scale(sc,1);g.fillStyle=c1;g.fillText(nm,0,0);g.restore();
   g.font='700 230px Oswald,Impact,"Arial Narrow",sans-serif';g.lineWidth=14;g.strokeStyle='#fff';g.fillStyle=c1;g.strokeText(num,768,362);g.fillText(num,768,362);
   t=new THREE.CanvasTexture(cv);t.flipY=false;t.premultiplyAlpha=true;t.anisotropy=4;RB.dec[key]=t;return t}
-function rbDress(B,team,home){const key=(home?'h':'r')+team.c1+B.num+B.name;if(RB.dressed===key+B.skin)return;RB.dressed=key+B.skin;
-  const U=RB.mats.body.userData.U,c1=new THREE.Color(team.c1),hex=h=>new THREE.Color(h);
+function rbPaint(mats,B,team,home,glove){const key=(home?'h':'r')+team.c1+B.num+B.name;
+  const U=mats.body.userData.U,c1=new THREE.Color(team.c1),hex=h=>new THREE.Color(h);
   const sR=hex(B.skin||'#c68863'),ref=[183/255,127/255,105/255];U.uSkin.value.set(...[sR.r,sR.g,sR.b].map((v,i)=>Math.pow(v/ref[i],2.2)));
-  RB.mats.head.userData.U.uSkin.value.copy(U.uSkin.value);
+  mats.head.userData.U.uSkin.value.copy(U.uSkin.value);
   U.uJer.value.set(home?'#f1efe8':'#a9aeb4');U.uPan.value.set(home?'#f2f0e9':'#b3b8be');U.uTeam.value.copy(c1);U.uBelt.value.copy(c1).multiplyScalar(.55);
-  U.uPip.value.copy(c1);U.uAcc.value.set(home?'#9aa0a8':'#f2f1ec');U.uGlove.value.set(B.num%2?'#151515':'#efeee8');U.uStripe.value.copy(c1);U.uPin.value=home?.85:0;
-  const last=(B.name||'').split(' ').slice(-1)[0]||'';U.tDec.value=rbDecal(key,home?team.name:team.city,String(B.num),last,team.c1);
+  U.uPip.value.copy(c1);U.uAcc.value.set(home?'#9aa0a8':'#f2f1ec');U.uGlove.value.set(glove);U.uStripe.value.copy(c1);U.uPin.value=home?.85:0;
+  const last=(B.name||'').split(' ').slice(-1)[0]||'';U.tDec.value=rbDecal(key,home?team.name:team.city,String(B.num),last,team.c1);return c1}
+function rbDress(B,team,home){const key=(home?'h':'r')+team.c1+B.num+B.name;if(RB.dressed===key+B.skin)return;RB.dressed=key+B.skin;
+  const c1=rbPaint(RB.mats,B,team,home,B.num%2?'#151515':'#efeee8');
   RB.mats.helm.color.copy(c1).multiplyScalar(.85);const HU=RB.mats.helm.userData.U;HU.tLogo.value=rbLogo((team.city||team.name||'?')[0].toUpperCase(),team.c1);HU.uMirH.value=B.sgn<0?0:1}
 // clip time for this moment of the pitch, plus how far back toward the stance a take has settled (ret)
 function rbTime(now){if(!cur||state==='between'||state==='idle')return{ct:0};const rel=cur.release;
@@ -2201,7 +2203,7 @@ function rbWeights(B){ // contact spot for this pitch, in the clip's metres from
   const put=(zz,xx,v)=>{if(v>1e-4){const k=L[zz]+S[xx];w[k]=(w[k]||0)+v}};
   put(zi,xi,(1-zu)*(1-xu));put(zi,xi+1,(1-zu)*xu);put(zi+1,xi,zu*(1-xu));put(zi+1,xi+1,zu*xu);return w}
 const _rbq=[0,0,0,0];
-function rbSample(t,w,out){for(let i=0;i<RB.tr.length;i++){const tr=RB.tr[i],n=tr.n,o=out[i]||(out[i]=new Float32Array(n));o.fill(0);let first=null;
+function rbSample(t,w,out,TR){TR=TR||RB.tr;for(let i=0;i<TR.length;i++){const tr=TR[i],n=tr.n,o=out[i]||(out[i]=new Float32Array(n));o.fill(0);let first=null;
     for(const k in w){const ip=tr.per[k];if(!ip)continue;const v=ip.evaluate(t),wk=w[k];
       if(tr.q){if(!first)first=[v[0],v[1],v[2],v[3]];const sg=(v[0]*first[0]+v[1]*first[1]+v[2]*first[2]+v[3]*first[3])<0?-1:1;for(let j=0;j<4;j++)o[j]+=v[j]*wk*sg}
       else for(let j=0;j<3;j++)o[j]+=v[j]*wk}
@@ -2248,7 +2250,39 @@ function pitcherJoints(now){const P=fld().pitcher,m=P.throws==='R'?1:-1;
 function glPitcher(now){const team=fld(),{t,j,hw,m}=pitcherJoints(now);
   if(t<.05){const br=Math.sin(now/900)*.04,sw=Math.sin(now/2600)*.05;for(const key of ['shL','shR','hd','eL','eR','hL','hR'])j[key]=[j[key][0]+sw*.5,j[key][1]+br*(key[0]==='h'&&key!=='hd'?.5:1),j[key][2]];j.hipL=[j.hipL[0]+sw,j.hipL[1],j.hipL[2]];j.hipR=[j.hipR[0]+sw,j.hipR[1],j.hipR[2]]}
   const PP=fld().pitcher;if(!PP.skin)PP.skin=one(SKIN);glBody(j,{lk:lookOf(PP,'pit'),skin:PP.skin,pk:(team===G.home?'h|':'r|')+team.c1+'|0',uni:team===G.home?'#f1efe8':'#a7acb2',cap:team.c1,face:[-m*Math.sin(hw),0,-Math.cos(hw)],hface:[0,0,-1],glove:j.hR,gface:[0,0,-1],ball:t<1.25?j.hL:null,sleeve:team.c1,sock:team.c1})}
-function glCatcher(now){const team=fld(),gear=team.c1,uni=team===G.home?'#e6e4dc':'#9aa0a6',s=catcherSet(),z=-2.4,m=mittPos(now),mitt=[m.x,m.y,CATCH_Z];
+// ===== Realistic catcher: the same Rocketbox body in a squat, with skinned chest protector, harness and shin guards cut from the body,
+// a hockey-style helmet and cage, and a mitt. 12 receiving poses (4 heights x 3 sides) are blended by where the mitt has to be.
+const RC_Y=[-.45,0,.45],RC_Z=[.30,.55,.85,1.15];
+let RC=null;
+function rcLoad(){if(RC||!RB||!RB.ok)return;RC={ok:false};
+  new THREE.GLTFLoader().load(RB_DIR+'catcher.json',g=>{try{rcInit(g)}catch(e){console.warn('catcher model',e);RC.fail=1}},undefined,e=>{console.warn('catcher model',e);RC.fail=1})}
+function rcInit(g){const T=THREE,root=new T.Group();root.add(g.scene);GL.S.add(root);root.visible=false;RC.root=root;
+  const M={body:rbMat('body'),head:rbMat('head'),op:rbMat('op'),
+    gear:new T.MeshPhysicalMaterial({color:0x13294b,roughness:.35,clearcoat:.6,clearcoatRoughness:.15,skinning:true,side:T.DoubleSide}),
+    pad:new T.MeshStandardMaterial({color:0x111214,roughness:.85,skinning:true,side:T.DoubleSide}),
+    cage:new T.MeshStandardMaterial({color:0x1c1d20,roughness:.35,metalness:.6}),
+    mitt:new T.MeshStandardMaterial({color:0x3a2416,roughness:.55,side:T.DoubleSide}),mittd:new T.MeshStandardMaterial({color:0x17100b,roughness:.6,side:T.DoubleSide})};
+  M.gearR=rbHelmMat(true);M.padR=M.pad.clone();M.padR.skinning=false;RC.mats=M;
+  g.scene.traverse(o=>{if(!o.isMesh)return;o.castShadow=true;o.receiveShadow=true;o.frustumCulled=false;const n=o.material.name,sk=o.isSkinnedMesh;
+    o.material=n==='m014_body'?M.body:n==='m014_head'?M.head:n==='m014_opacity'?M.op:n==='cgear'?(sk?M.gear:M.gearR):n==='cpad'?(sk?M.pad:M.padR):n==='cmask'?M.cage:n==='mitt'?M.mitt:n==='mittd'?M.mittd:o.material});
+  const V={};for(const c of g.animations)V[c.name.replace('rc_','')]=c;RC.tr=[];
+  for(const t of V['21'].tracks){const dot=t.name.lastIndexOf('.'),node=g.scene.getObjectByName(t.name.slice(0,dot)),prop=t.name.slice(dot+1);if(!node||prop==='scale')continue;
+    const per={};for(const k in V){const tt=V[k].tracks.find(x=>x.name===t.name);if(tt)per[k]=tt.createInterpolant()}
+    RC.tr.push({node,q:prop==='quaternion',per,n:prop==='quaternion'?4:3})}
+  RC.ok=true}
+function rcWeights(yb,zb){const f=(a,v)=>{v=clamp(v,a[0],a[a.length-1]);let i=0;while(i<a.length-2&&v>a[i+1])i++;return[i,(v-a[i])/(a[i+1]-a[i])]};
+  const [yi,yu]=f(RC_Y,yb),[zi,zu]=f(RC_Z,zb),w={},put=(z,y,v)=>{if(v>1e-4){const k=''+z+(2-y);w[k]=(w[k]||0)+v}};
+  put(zi,yi,(1-zu)*(1-yu));put(zi,yi+1,(1-zu)*yu);put(zi+1,yi,zu*(1-yu));put(zi+1,yi+1,zu*yu);return w}
+function glCatcherRC(now){if(!RC||!RC.ok)return false;const team=fld(),home=team===G.home,s=catcherSet(),m=mittPos(now);
+  const C=(team.lineup||[]).find(b=>b.pos==='C')||{name:'',num:team.abbr?(team.abbr.charCodeAt(0)%60)+2:12,skin:'#c68863'};
+  const key=team.c1+home+C.num+C.name+C.skin;if(RC.dressed!==key){RC.dressed=key;const c1=rbPaint(RC.mats,C,team,home,C.skin||'#c68863');
+    RC.mats.gear.color.copy(c1).multiplyScalar(.9);RC.mats.gearR.color.copy(RC.mats.gear.color)}
+  const root=RC.root,cb=Math.sin(now/760)*.02;root.visible=true;root.position.set(s,cb,2.4);root.rotation.set(0,Math.PI/2,0);root.scale.setScalar(3.28084*.95);
+  // mitt target in his own frame (metres): +y is his glove side (game -x), up is the catch height
+  const A=rbSample(0,rcWeights(-(m.x-s)*.3048,m.y*.3048),RC.sa||(RC.sa=[]),RC.tr);
+  for(let i=0;i<RC.tr.length;i++){const tr=RC.tr[i],a=A[i];if(tr.q)tr.node.quaternion.set(a[0],a[1],a[2],a[3]);else tr.node.position.set(a[0],a[1],a[2])}
+  return true}
+function glCatcher(now){if(RB&&RB.ok&&!opts.oldBodies){rcLoad();if(glCatcherRC(now))return}const team=fld(),gear=team.c1,uni=team===G.home?'#e6e4dc':'#9aa0a6',s=catcherSet(),z=-2.4,m=mittPos(now),mitt=[m.x,m.y,CATCH_Z];
   // a real squat at true bone lengths: heels under the hips, thighs level, chest out over the knees so the umpire can see over him
   const cb=Math.sin(now/760)*.025,old=typeof HUMAN==='undefined'||opts.oldBodies;
   if(old){const shL=[s-.46,1.8+cb,z+.12],shR=[s+.46,1.8+cb,z+.12];

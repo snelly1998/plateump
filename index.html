@@ -2058,7 +2058,7 @@ let RB=null;
 function rbLoad(){if(RB||!GL||!THREE.GLTFLoader)return;RB={ok:false};const T=THREE,tl=new T.TextureLoader();
   const tex=(f,srgb,near)=>{const t=tl.load(RB_DIR+f);t.flipY=false;t.encoding=srgb?T.sRGBEncoding:T.LinearEncoding;if(near){t.magFilter=t.minFilter=T.NearestFilter;t.generateMipmaps=false}else t.anisotropy=4;return t};
   RB.tx={photo:tex('photo.jpg',1),bn:tex('body_n.jpg'),reg:tex('region.png',0,1),duv:tex('decaluv.png',0,1),head:tex('head.jpg',1),hn:tex('head_n.jpg'),op:tex('opacity.png',1)};
-  new T.GLTFLoader().load(RB_DIR+'batter.glb',g=>{try{rbInit(g)}catch(e){console.warn('batter model',e);RB.fail=1}},undefined,e=>{console.warn('batter model',e);RB.fail=1})}
+  new T.GLTFLoader().load(RB_DIR+'batter.json',g=>{try{rbInit(g)}catch(e){console.warn('batter model',e);RB.fail=1}},undefined,e=>{console.warn('batter model',e);RB.fail=1})}
 function rbMat(kind){const T=THREE,x=RB.tx;
   if(kind==='op')return new T.MeshStandardMaterial({map:x.op,alphaTest:.45,side:T.DoubleSide,roughness:.7,skinning:true});
   const head=kind==='head',m=new T.MeshStandardMaterial({map:head?x.head:x.photo,normalMap:head?x.hn:x.bn,normalScale:new T.Vector2(head?.8:1,head?-.8:-1),roughness:head?.5:.62,skinning:true});

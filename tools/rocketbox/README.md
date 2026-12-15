@@ -9,7 +9,7 @@ Run with Blender 5.1 as a Python module (`pip install bpy==5.1.2`).
    `smooth_reg.py` softens the denim weave in the pants/jersey shading.
 3. `keys.json` holds the 8 approved swing keyframes; `fixkeys.py` and `fixvar.py` clear arm/torso clipping;
    `variants.py` makes the 9 contact-spot variants (low/mid/high x in/middle/away).
-4. `bake.py` bakes the 9 swings at 60 fps into actions, `export.py` writes `assets/batter/batter.glb`.
+4. `bake.py` bakes the 9 swings at 60 fps into actions, `export.py` writes the GLB; it ships as `assets/batter/batter.json` (glTF JSON, buffer embedded).
 
 In the game, `glBatterRB` samples and blends the clips by pitch location and pitch timing, and the body
 shader paints team colours, pinstripes (home), the wordmark, name and number per batter. Lefties are mirrored.
